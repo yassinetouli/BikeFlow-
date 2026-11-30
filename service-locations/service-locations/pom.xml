@@ -45,10 +45,6 @@
             <artifactId>spring-boot-starter-webmvc</artifactId>
         </dependency>
 
-        <dependency>
-            <groupId>org.springframework.cloud</groupId>
-            <artifactId>spring-cloud-starter-config</artifactId>
-        </dependency>
         <!-- Database access -->
         <dependency>
             <groupId>org.springframework.boot</groupId>
@@ -74,10 +70,16 @@
             <artifactId>spring-cloud-starter-netflix-eureka-client</artifactId>
         </dependency>
 
-        <!-- OpenFeign (V4 : validation inter-services du vehicule avant une location) -->
+        <!-- OpenFeign (V4 : appels synchrones vers service-flotte et service-utilisateurs) -->
         <dependency>
             <groupId>org.springframework.cloud</groupId>
             <artifactId>spring-cloud-starter-openfeign</artifactId>
+        </dependency>
+
+        <!-- Config Client (V3 : configuration centralisee via le Config Server) -->
+        <dependency>
+            <groupId>org.springframework.cloud</groupId>
+            <artifactId>spring-cloud-starter-config</artifactId>
         </dependency>
 
         <!-- Monitoring and health checks -->

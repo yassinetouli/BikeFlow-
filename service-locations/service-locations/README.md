@@ -1,45 +1,55 @@
-# service-locations (service principal) — V1 + V2
+# service-locations (service principal) — V1 à V4
 
 Gère le cycle de vie des locations : `RESERVEE → EN_COURS → TERMINEE` (ou `EN_RETARD`).
-Port **8082** · Base **bikeflow_locations** (MySQL) · Nom Eureka : **service-locations**
+Port **8082** · Base **bikeflow_locations** (MySQL, Database per Service) · Nom Eureka : **service-locations**
 
-## Ports de l'architecture
-| Application | Port |
-|---|---|
-| Eureka Server | 8761 |
-| API Gateway | 8080 |
-| service-utilisateurs | 8081 |
-| service-locations | 8082 |
-| service-flotte | 8083 |
-| MySQL / phpMyAdmin | 3306 / 8085 |
+## Rôle dans l'architecture
+- **Eureka** : le service s'enregistre sous `service-locations` ; la Gateway le joint via `lb://service-locations`.
+- **Config Server (V3)** : `application.properties` ne contient que le nom et `spring.config.import=configserver:http://localhost:8888` ;
+  le reste vient de `Depot_config/service-locations.properties`. Sans Config Server, le service refuse de démarrer (fail fast).
+- **OpenFeign (V4)** : appels synchrones typés vers
+  - `service-flotte` : `GET /api/vehicles/{id}`, `GET /api/stations/{id}`
+  - `service-utilisateurs` : `GET /api/users` (recherche par email), `GET /api/users/{id}/eligibilite`, `GET /api/users/{id}/invoices`
 
-## Démarrage (ordre important)
-1. MySQL : `docker compose up -d` (à la racine du dépôt, crée `bikeflow_locations`)
-2. Eureka Server (8761)
-3. `service-locations` : `./mvnw spring-boot:run` (Windows : `mvnw.cmd spring-boot:run`)
-4. API Gateway (8080)
+## Règles appliquées avant enregistrement (V4)
+| Opération | Vérifications distantes | Échec |
+|---|---|---|
+| Réserver (POST) | véhicule existe et `DISPONIBLE`, station de départ existe, utilisateur existe **et éligible** (compte non suspendu, moyen de paiement valide, aucun impayé) | 404 / 409 / 503 |
+| Démarrer (start) | éligibilité revérifiée au départ (elle a pu changer depuis la réservation) | 409 / 503 (reste RESERVEE) |
+| Terminer (finish) | station d'arrivée existe | 404 / 503 |
+| Modifier (PUT) | mêmes vérifications que la réservation | 404 / 409 / 503 |
 
-Vérifier l'enregistrement : http://localhost:8761 → `SERVICE-LOCATIONS` doit apparaître au statut UP.
-Santé du service : http://localhost:8082/actuator/health
+Codes : **404** ressource absente · **409** refus métier · **503** service distant indisponible.
 
-## Accès via la Gateway
-`http://localhost:8080/api/rentals/**` est routé dynamiquement vers `lb://service-locations`
-(voir `gateway-routes-locations.properties` à la racine de ce livrable).
+## Idempotence
+`POST /api/rentals` accepte l'en-tête `Idempotency-Key`. Même clé = même location renvoyée (**201** + en-tête `Idempotent-Replay: true`,
+convention commune aux services BikeFlow), aucun doublon créé (clé unique en base).
+
+## Consultation enrichie
+`GET /api/rentals/{id}/details` renvoie un DTO composé : la location + le véhicule + les stations (service-flotte)
++ l'utilisateur + sa **facture** (service-utilisateurs, `GET /api/users/{id}/invoices` filtré sur la location ; `null` tant que la location n'est pas facturée).
+
+## Démarrage (ordre)
+1. MySQL : `docker compose up -d` (racine du dépôt)
+2. Eureka (8761) → 3. Config Server (8888) → 4. service-utilisateurs (8081) → 5. service-flotte (8083)
+6. **service-locations** (`./mvnw spring-boot:run`) → 7. Gateway (8080) — accès par routage dynamique : `http://localhost:8080/service-locations/api/rentals`
+
+Variable d'environnement MySQL : `DB_PASSWORD` (défaut `123456`).
 
 ## Tests
-```bash
-./mvnw test    # H2 en mémoire, Eureka désactivé : aucune infrastructure requise
-```
-Postman : importer `postman/service-locations.postman_collection.json`
-(dossiers A à D = V1 sur le port 8082, dossier E = V2 via la Gateway 8080).
+- `./mvnw test` : 39 tests MockMvc (H2 en mémoire, clients Feign simulés, Eureka et Config Server désactivés).
+- Postman : `postman/service-locations.postman_collection.json` — Runner dans l'ordre 0, A à G, Z (66 requêtes avec tests : préparation, dossiers A à G, nettoyage).
 
 ## Endpoints
 | Méthode | URL | Description | Codes |
 |---|---|---|---|
-| POST | /api/rentals | Créer une réservation | 201, 400, 409 |
+| POST | /api/rentals | Réserver (en-tête `Idempotency-Key` optionnel) | 201 (y compris rejeu), 400, 404, 409, 503 |
 | GET | /api/rentals | Lister | 200 |
 | GET | /api/rentals/{id} | Consulter | 200, 400, 404 |
+| GET | /api/rentals/{id}/details | Consultation enrichie (Feign) | 200, 404, 503 |
 | GET | /api/rentals/user/{userEmail} | Historique d'un utilisateur | 200 |
-| POST | /api/rentals/{id}/start | Démarrer | 200, 404, 409 |
-| POST | /api/rentals/{id}/finish | Terminer (calcul du montant) | 200, 400, 404, 409 |
-| PATCH | /api/rentals/{id}/status | Changer le statut | 200, 400, 404, 409 |
+| PUT | /api/rentals/{id} | Modifier une réservation | 200, 400, 404, 409, 503 |
+| DELETE | /api/rentals/{id} | Annuler une réservation | 204, 404, 409 |
+| POST | /api/rentals/{id}/start | Démarrer | 200, 404, 409, 503 |
+| POST | /api/rentals/{id}/finish | Terminer (montant = km × tarif) | 200, 400, 404, 409, 503 |
+| PATCH | /api/rentals/{id}/status | RESERVEE→EN_COURS, EN_COURS→EN_RETARD | 200, 400, 404, 409, 503 |

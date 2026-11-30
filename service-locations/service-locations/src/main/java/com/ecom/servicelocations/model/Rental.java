@@ -45,6 +45,10 @@ public class Rental {
     @Column(nullable = false, length = 20)
     private RentalStatus statut;
 
+    /** Clé d'idempotence (en-tête Idempotency-Key) : empêche les doubles créations. */
+    @Column(unique = true, length = 100)
+    private String idempotencyKey;
+
     protected Rental() {
         // requis par JPA
     }
@@ -57,6 +61,33 @@ public class Rental {
         r.stationDepart = stationDepart;
         r.statut = RentalStatus.RESERVEE;
         return r;
+    }
+
+    /** Lève une BusinessException si la location n'est plus modifiable. */
+    public void verifierModifiable() {
+        if (statut != RentalStatus.RESERVEE) {
+            throw new BusinessException("Seule une location RESERVEE peut être modifiée (statut actuel : " + statut + ")");
+        }
+    }
+
+    /** Lève une BusinessException si la location ne peut pas être terminée. */
+    public void verifierTerminable() {
+        if (statut != RentalStatus.EN_COURS && statut != RentalStatus.EN_RETARD) {
+            throw new BusinessException("Impossible de terminer une location au statut " + statut);
+        }
+    }
+
+    /** modifier() : seule une réservation (RESERVEE) peut être modifiée. */
+    public void modifier(Long vehicleId, String userEmail, Long stationDepart) {
+        verifierModifiable();
+        this.vehicleId = vehicleId;
+        this.userEmail = userEmail;
+        this.stationDepart = stationDepart;
+    }
+
+    /** Une location peut être supprimée (annulée) uniquement tant qu'elle est RESERVEE. */
+    public boolean estAnnulable() {
+        return statut == RentalStatus.RESERVEE;
     }
 
     /** demarrer() : RESERVEE -> EN_COURS. */
@@ -87,6 +118,8 @@ public class Rental {
         }
         this.statut = RentalStatus.EN_RETARD;
     }
+
+    public void setIdempotencyKey(String idempotencyKey) { this.idempotencyKey = idempotencyKey; }
 
     public Long getId() { return id; }
     public Long getVehicleId() { return vehicleId; }

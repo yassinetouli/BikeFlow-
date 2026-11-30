@@ -1,6 +1,12 @@
 package com.ecom.servicelocations.service;
 
+import com.ecom.servicelocations.client.dto.InvoiceDto;
+import com.ecom.servicelocations.client.dto.StationDto;
+import com.ecom.servicelocations.client.dto.UserDto;
+import com.ecom.servicelocations.client.dto.UserEligibilityDto;
+import com.ecom.servicelocations.client.dto.VehicleDto;
 import com.ecom.servicelocations.dto.RentalCreateRequest;
+import com.ecom.servicelocations.dto.RentalDetailsResponse;
 import com.ecom.servicelocations.dto.RentalFinishRequest;
 import com.ecom.servicelocations.dto.RentalResponse;
 import com.ecom.servicelocations.dto.RentalStatusUpdateRequest;
@@ -18,6 +24,7 @@ import java.math.RoundingMode;
 import java.util.EnumSet;
 import java.util.List;
 import java.util.Locale;
+import java.util.Optional;
 import java.util.Set;
 
 @Service
@@ -29,35 +36,61 @@ public class RentalService {
             RentalStatus.RESERVEE, RentalStatus.EN_COURS, RentalStatus.EN_RETARD);
 
     private final RentalRepository repository;
-    private final VerificationVehicule verificationVehicule;
+    private final RemoteReferenceService remote;
     private final BigDecimal tarifParKm;
 
     public RentalService(RentalRepository repository,
-                         VerificationVehicule verificationVehicule,
+                         RemoteReferenceService remote,
                          @Value("${rental.tarif-par-km:2.00}") BigDecimal tarifParKm) {
         this.repository = repository;
-        this.verificationVehicule = verificationVehicule;
+        this.remote = remote;
         this.tarifParKm = tarifParKm;
     }
 
-    /** BF-07 : réserver() -> location au statut RESERVEE. */
-    public RentalResponse reserver(RentalCreateRequest request) {
-        // Validation inter-services (V4) : service-flotte doit confirmer que le vehicule
-        // existe et qu'il est DISPONIBLE avant que la location soit ecrite.
-        verificationVehicule.verifierDisponibilite(request.vehicleId());
+    /**
+     * BF-07 : réserver() -> location RESERVEE, après vérification des références distantes
+     * (véhicule disponible, stations, utilisateur existant ET éligible).
+     * Idempotence : avec la même clé (en-tête Idempotency-Key), la location déjà créée est renvoyée.
+     */
+    public CreationResult reserver(RentalCreateRequest request, String idempotencyKey) {
+        String key = (idempotencyKey == null || idempotencyKey.isBlank()) ? null : idempotencyKey.trim();
+        if (key != null) {
+            Optional<Rental> existing = repository.findByIdempotencyKey(key);
+            if (existing.isPresent()) {
+                return new CreationResult(RentalResponse.from(existing.get()), false);
+            }
+        }
+        String email = normalize(request.userEmail());
 
+        // 1. Règle locale (RG-04)
         if (repository.existsByVehicleIdAndStatutIn(request.vehicleId(), ACTIVE)) {
             throw new BusinessException(
                     "Le véhicule " + request.vehicleId() + " est déjà associé à une location active");
         }
-        Rental rental = Rental.reserver(request.vehicleId(), normalize(request.userEmail()), request.stationDepart());
-        return RentalResponse.from(repository.save(rental));
+        // 2. Références distantes + règles métier associées (service-flotte, service-utilisateurs)
+        validerReferences(request.vehicleId(), request.stationDepart(), email);
+
+        Rental rental = Rental.reserver(request.vehicleId(), email, request.stationDepart());
+        rental.setIdempotencyKey(key);
+        return new CreationResult(RentalResponse.from(repository.save(rental)), true);
     }
 
     /** BF-13 : consultation d'une location. */
     @Transactional(readOnly = true)
     public RentalResponse getById(Long id) {
         return RentalResponse.from(findOrThrow(id));
+    }
+
+    /** Consultation enrichie : agrège véhicule, stations, utilisateur et facture via OpenFeign. */
+    @Transactional(readOnly = true)
+    public RentalDetailsResponse getDetails(Long id) {
+        Rental rental = findOrThrow(id);
+        VehicleDto vehicle = remote.getVehicle(rental.getVehicleId());
+        StationDto depart = remote.getStation(rental.getStationDepart());
+        StationDto arrivee = rental.getStationArrive() == null ? null : remote.getStation(rental.getStationArrive());
+        UserDto user = remote.getUserByEmail(rental.getUserEmail());
+        InvoiceDto invoice = remote.findInvoiceForRental(user.id(), rental.getId());
+        return new RentalDetailsResponse(RentalResponse.from(rental), vehicle, depart, arrivee, user, invoice);
     }
 
     /** BF-13 : historique des locations d'un utilisateur (identifié par son email). */
@@ -73,16 +106,47 @@ public class RentalService {
         return repository.findAll().stream().map(RentalResponse::from).toList();
     }
 
-    /** BF-09 : demarrer() -> RESERVEE -> EN_COURS. */
+    /** PUT : modification d'une réservation (RESERVEE uniquement), références revérifiées. */
+    public RentalResponse update(Long id, RentalCreateRequest request) {
+        Rental rental = findOrThrow(id);
+        rental.verifierModifiable();
+        String email = normalize(request.userEmail());
+        if (!rental.getVehicleId().equals(request.vehicleId())
+                && repository.existsByVehicleIdAndStatutIn(request.vehicleId(), ACTIVE)) {
+            throw new BusinessException(
+                    "Le véhicule " + request.vehicleId() + " est déjà associé à une location active");
+        }
+        validerReferences(request.vehicleId(), request.stationDepart(), email);
+        rental.modifier(request.vehicleId(), email, request.stationDepart());
+        return RentalResponse.from(repository.save(rental));
+    }
+
+    /**
+     * DELETE : suppression = annulation d'une réservation.
+     * Une location démarrée ou terminée est conservée (historique, facturation) : 409.
+     */
+    public void delete(Long id) {
+        Rental rental = findOrThrow(id);
+        if (!rental.estAnnulable()) {
+            throw new BusinessException(
+                    "Impossible de supprimer une location au statut " + rental.getStatut()
+                            + " : seule une réservation (RESERVEE) peut être annulée");
+        }
+        repository.delete(rental);
+    }
+
+    /** BF-08 / BF-09 : demarrer() -> RESERVEE -> EN_COURS, après vérification de l'éligibilité de l'utilisateur. */
     public RentalResponse demarrer(Long id) {
         Rental rental = findOrThrow(id);
-        rental.demarrer();
+        startRental(rental);
         return RentalResponse.from(repository.save(rental));
     }
 
     /** BF-10 : terminer() -> TERMINEE, avec calcul du montant (RG-09). */
     public RentalResponse terminer(Long id, RentalFinishRequest request) {
         Rental rental = findOrThrow(id);
+        rental.verifierTerminable();
+        remote.getStation(request.stationArrive());   // la station d'arrivée doit exister dans service-flotte
         rental.terminer(request.stationArrive(), request.kmParcourus(), computeAmount(request.kmParcourus()));
         return RentalResponse.from(repository.save(rental));
     }
@@ -96,7 +160,7 @@ public class RentalService {
         Rental rental = findOrThrow(id);
         RentalStatus target = request.statut();
         switch (target) {
-            case EN_COURS -> rental.demarrer();
+            case EN_COURS -> startRental(rental);
             case EN_RETARD -> rental.marquerEnRetard();
             case TERMINEE -> throw new BusinessException(
                     "Utiliser POST /api/rentals/{id}/finish pour terminer une location");
@@ -104,6 +168,38 @@ public class RentalService {
                     "Transition interdite : " + rental.getStatut() + " -> " + target);
         }
         return RentalResponse.from(repository.save(rental));
+    }
+
+    // ------------------------------------------------------------------ helpers
+
+    /** Revérifie l'éligibilité au moment du départ (elle a pu changer depuis la réservation), puis démarre. */
+    private void startRental(Rental rental) {
+        if (rental.getStatut() == RentalStatus.RESERVEE) {
+            verifierEligibilite(remote.getUserByEmail(rental.getUserEmail()));
+        }
+        rental.demarrer();
+    }
+
+    /**
+     * RG-03 : l'utilisateur doit avoir un moyen de paiement valide, ne pas être suspendu et n'avoir aucun impayé.
+     * Ces trois contrôles sont faits par service-utilisateurs (GET /api/users/{id}/eligibilite).
+     */
+    private void verifierEligibilite(UserDto user) {
+        UserEligibilityDto eligibility = remote.getEligibility(user.id());
+        if (!eligibility.eligible()) {
+            throw new BusinessException("Utilisateur non éligible à la location : " + eligibility.motif());
+        }
+    }
+
+    /** Existence des ressources référencées + règles métier associées (RG-02, RG-03). */
+    private void validerReferences(Long vehicleId, Long stationDepart, String userEmail) {
+        VehicleDto vehicle = remote.getVehicle(vehicleId);
+        if (!"DISPONIBLE".equalsIgnoreCase(vehicle.statut())) {
+            throw new BusinessException(
+                    "Le véhicule " + vehicleId + " n'est pas disponible (statut : " + vehicle.statut() + ")");
+        }
+        remote.getStation(stationDepart);
+        verifierEligibilite(remote.getUserByEmail(userEmail));
     }
 
     /** Grille tarifaire simple : km parcourus x tarif par km (à valider : point ouvert du cahier des charges). */
