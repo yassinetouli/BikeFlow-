@@ -6,7 +6,7 @@ import org.springframework.web.bind.annotation.PathVariable;
 
 import java.util.Map;
 
-@FeignClient(name = "service-flotte", url = "${service-flotte.url:http://localhost:8083}")
+@FeignClient(name = "service-flotte")
 public interface FlotteClient {
 
     @GetMapping("/api/vehicles/{id}")
