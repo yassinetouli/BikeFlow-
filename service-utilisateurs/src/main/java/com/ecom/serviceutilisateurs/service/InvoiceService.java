@@ -37,6 +37,12 @@ public class InvoiceService {
         return InvoiceResponseDTO.fromEntity(invoice);
     }
 
+    public InvoiceResponseDTO findByRentalId(Long rentalId) {
+        Invoice invoice = invoiceRepository.findByRentalId(rentalId)
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Facture introuvable pour la location : " + rentalId));
+        return InvoiceResponseDTO.fromEntity(invoice);
+    }
+
     public List<InvoiceResponseDTO> findByUserId(Long userId) {
         if (!userRepository.existsById(userId)) {
             throw new ResponseStatusException(HttpStatus.NOT_FOUND, "Utilisateur introuvable");
