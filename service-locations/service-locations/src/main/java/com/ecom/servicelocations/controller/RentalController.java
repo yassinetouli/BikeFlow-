@@ -1,5 +1,12 @@
 package com.ecom.servicelocations.controller;
 
+import com.ecom.servicelocations.client.FlotteClient;
+import com.ecom.servicelocations.client.dto.VehicleDto;
+import com.ecom.servicelocations.client.UtilisateurClient;
+import com.ecom.servicelocations.client.dto.UserDto;
+import com.ecom.servicelocations.client.dto.UserEligibilityDto;
+import com.ecom.servicelocations.client.dto.InvoiceDto;
+import com.ecom.servicelocations.client.dto.StationDto;
 import com.ecom.servicelocations.dto.RentalCreateRequest;
 import com.ecom.servicelocations.dto.RentalFinishRequest;
 import com.ecom.servicelocations.dto.RentalResponse;
@@ -21,9 +28,14 @@ import java.util.List;
 public class RentalController {
 
     private final RentalService service;
+    private final FlotteClient flotteClient;
+    private final UtilisateurClient utilisateurClient;
 
-    public RentalController(RentalService service) {
+
+    public RentalController(RentalService service, FlotteClient flotteClient, UtilisateurClient utilisateurClient) {
         this.service = service;
+        this.flotteClient = flotteClient;
+        this.utilisateurClient = utilisateurClient;
     }
 
     @PostMapping
@@ -40,6 +52,36 @@ public class RentalController {
         }
         return ResponseEntity.created(location).body(result.rental());
     }
+
+    // Tester OpenFeign vers service-flotte : récupérer un véhicule
+@GetMapping("/feign/vehicle/{id}")
+public VehicleDto testVehicleFeign(@PathVariable Long id) {
+    return flotteClient.getVehicle(id);
+}
+
+// Tester OpenFeign vers service-flotte : récupérer une station
+@GetMapping("/feign/station/{id}")
+public StationDto testStationFeign(@PathVariable Long id) {
+    return flotteClient.getStation(id);
+}
+
+// Tester OpenFeign : récupérer tous les utilisateurs
+@GetMapping("/feign/users")
+public List<UserDto> testGetAllUsers() {
+    return utilisateurClient.getAllUsers();
+}
+
+// Tester OpenFeign : vérifier l'éligibilité d'un utilisateur
+@GetMapping("/feign/user/{id}/eligibilite")
+public UserEligibilityDto testEligibility(@PathVariable Long id) {
+    return utilisateurClient.getEligibility(id);
+}
+
+// Tester OpenFeign : récupérer les factures d'un utilisateur
+@GetMapping("/feign/user/{id}/invoices")
+public List<InvoiceDto> testInvoices(@PathVariable Long id) {
+    return utilisateurClient.getInvoices(id);
+}
 
     @GetMapping
     public List<RentalResponse> getAll() {
