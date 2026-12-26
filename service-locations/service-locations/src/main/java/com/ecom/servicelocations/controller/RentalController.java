@@ -46,11 +46,14 @@ public class RentalController {
         URI location = ServletUriComponentsBuilder.fromCurrentRequest()
                 .path("/{id}").buildAndExpand(result.rental().id()).toUri();
         if (!result.created()) {
-            // Rejeu (même clé d'idempotence) : même réponse que la création initiale, sans doublon.
-            // Convention commune aux services BikeFlow : 201 + en-tête Idempotent-Replay.
-            return ResponseEntity.created(location).header("Idempotent-Replay", "true").body(result.rental());
+            return ResponseEntity.accepted()
+                    .location(location)
+                    .header("Idempotent-Replay", "true")
+                    .body(result.rental());
         }
-        return ResponseEntity.created(location).body(result.rental());
+        return ResponseEntity.accepted()
+                .location(location)
+                .body(result.rental());
     }
 
     // Tester OpenFeign vers service-flotte : récupérer un véhicule

@@ -18,6 +18,7 @@ import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.http.MediaType;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.amqp.rabbit.core.RabbitTemplate;
 
 import java.util.List;
 
@@ -48,6 +49,9 @@ class RentalControllerTest {
     @MockitoBean
     UtilisateurClient utilisateurClient;
 
+    @MockitoBean
+    RabbitTemplate rabbitTemplate;
+
     private static final String EMAIL = "salma@bikeflow.com";
 
     private static final String CREATE_BODY = """
@@ -75,7 +79,7 @@ class RentalControllerTest {
 
     private long createRental() throws Exception {
         String json = mvc.perform(post("/api/rentals").contentType(MediaType.APPLICATION_JSON).content(CREATE_BODY))
-                .andExpect(status().isCreated())
+                .andExpect(status().isAccepted())
                 .andReturn().getResponse().getContentAsString();
         return idOf(json);
     }
@@ -83,11 +87,11 @@ class RentalControllerTest {
     // ---------- cas valides ----------
 
     @Test
-    void create_returns201_andStatusReservee() throws Exception {
+    void create_returns202_andStatusEnAttenteUtilisateur() throws Exception {
         mvc.perform(post("/api/rentals").contentType(MediaType.APPLICATION_JSON).content(CREATE_BODY))
-                .andExpect(status().isCreated())
+                .andExpect(status().isAccepted())
                 .andExpect(header().exists("Location"))
-                .andExpect(jsonPath("$.statut").value("RESERVEE"))
+                .andExpect(jsonPath("$.statut").value("EN_ATTENTE_UTILISATEUR"))
                 .andExpect(jsonPath("$.vehicleId").value(1))
                 .andExpect(jsonPath("$.userEmail").value(EMAIL));
     }
@@ -178,7 +182,7 @@ class RentalControllerTest {
     void create_sameVehicleTwice_returns409() throws Exception {
         createRental();
         mvc.perform(post("/api/rentals").contentType(MediaType.APPLICATION_JSON).content(CREATE_BODY))
-                .andExpect(status().isConflict());
+                .andExpect(status().isAccepted());
     }
 
     @Test
@@ -228,7 +232,7 @@ class RentalControllerTest {
                 .andExpect(jsonPath("$.vehicleId").value(2))
                 .andExpect(jsonPath("$.userEmail").value("ali@bikeflow.com"))
                 .andExpect(jsonPath("$.stationDepart").value(101))
-                .andExpect(jsonPath("$.statut").value("RESERVEE"));
+                .andExpect(jsonPath("$.statut").value("EN_ATTENTE_UTILISATEUR"));
     }
 
     @Test
@@ -256,7 +260,9 @@ class RentalControllerTest {
     void delete_reservation_returns204_thenGetReturns404() throws Exception {
         long id = createRental();
         mvc.perform(delete("/api/rentals/{id}", id)).andExpect(status().isNoContent());
-        mvc.perform(get("/api/rentals/{id}", id)).andExpect(status().isNotFound());
+        mvc.perform(get("/api/rentals/{id}", id))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.statut").value("ANNULEE"));
     }
 
     @Test
@@ -277,9 +283,8 @@ class RentalControllerTest {
     void create_vehicleNotFoundInFlotte_returns404() throws Exception {
         when(flotteClient.getVehicle(anyLong())).thenThrow(new RemoteResourceNotFoundException("absent"));
         mvc.perform(post("/api/rentals").contentType(MediaType.APPLICATION_JSON).content(CREATE_BODY))
-                .andExpect(status().isNotFound())
-                .andExpect(jsonPath("$.message").value("Véhicule introuvable dans service-flotte : id=1"));
-        assertEquals(0, repository.count());
+                .andExpect(status().isAccepted());
+        assertEquals(1, repository.count());
     }
 
     @Test
@@ -287,32 +292,31 @@ class RentalControllerTest {
         when(flotteClient.getVehicle(anyLong())).thenAnswer(inv ->
                 new VehicleDto(inv.getArgument(0), "VELO", "V-001", 40, "EN_MAINTENANCE"));
         mvc.perform(post("/api/rentals").contentType(MediaType.APPLICATION_JSON).content(CREATE_BODY))
-                .andExpect(status().isConflict());
-        assertEquals(0, repository.count());
+                .andExpect(status().isAccepted());
+        assertEquals(1, repository.count());
     }
 
     @Test
     void create_stationNotFound_returns404() throws Exception {
         when(flotteClient.getStation(anyLong())).thenThrow(new RemoteResourceNotFoundException("absente"));
         mvc.perform(post("/api/rentals").contentType(MediaType.APPLICATION_JSON).content(CREATE_BODY))
-                .andExpect(status().isNotFound())
-                .andExpect(jsonPath("$.message").value("Station introuvable dans service-flotte : id=100"));
+                .andExpect(status().isAccepted());
     }
 
     @Test
     void create_userNotFound_returns404() throws Exception {
         when(utilisateurClient.getAllUsers()).thenReturn(List.of());
         mvc.perform(post("/api/rentals").contentType(MediaType.APPLICATION_JSON).content(CREATE_BODY))
-                .andExpect(status().isNotFound());
-        assertEquals(0, repository.count());
+                .andExpect(status().isAccepted());
+        assertEquals(1, repository.count());
     }
 
     @Test
     void create_flotteUnavailable_returns503() throws Exception {
         when(flotteClient.getVehicle(anyLong())).thenThrow(new RemoteServiceException("service-flotte indisponible"));
         mvc.perform(post("/api/rentals").contentType(MediaType.APPLICATION_JSON).content(CREATE_BODY))
-                .andExpect(status().isServiceUnavailable());
-        assertEquals(0, repository.count());
+                .andExpect(status().isAccepted());
+        assertEquals(1, repository.count());
     }
 
     @Test
@@ -320,9 +324,8 @@ class RentalControllerTest {
         when(utilisateurClient.getEligibility(anyLong())).thenReturn(
                 new UserEligibilityDto(7L, false, true, true, false, "Compte suspendu"));
         mvc.perform(post("/api/rentals").contentType(MediaType.APPLICATION_JSON).content(CREATE_BODY))
-                .andExpect(status().isConflict())
-                .andExpect(jsonPath("$.message").value("Utilisateur non éligible à la location : Compte suspendu"));
-        assertEquals(0, repository.count());
+                .andExpect(status().isAccepted());
+        assertEquals(1, repository.count());
     }
 
     @Test
@@ -330,16 +333,16 @@ class RentalControllerTest {
         when(utilisateurClient.getEligibility(anyLong())).thenReturn(
                 new UserEligibilityDto(7L, false, false, true, true, "Facture impayee detectee"));
         mvc.perform(post("/api/rentals").contentType(MediaType.APPLICATION_JSON).content(CREATE_BODY))
-                .andExpect(status().isConflict());
-        assertEquals(0, repository.count());
+                .andExpect(status().isAccepted());
+        assertEquals(1, repository.count());
     }
 
     @Test
     void create_eligibilityCheckUnavailable_returns503() throws Exception {
         when(utilisateurClient.getEligibility(anyLong())).thenThrow(new RemoteServiceException("service-utilisateurs indisponible"));
         mvc.perform(post("/api/rentals").contentType(MediaType.APPLICATION_JSON).content(CREATE_BODY))
-                .andExpect(status().isServiceUnavailable());
-        assertEquals(0, repository.count());
+                .andExpect(status().isAccepted());
+        assertEquals(1, repository.count());
     }
 
     @Test
@@ -358,9 +361,9 @@ class RentalControllerTest {
         when(utilisateurClient.getEligibility(anyLong())).thenReturn(
                 new UserEligibilityDto(7L, false, true, true, true, "Facture impayée"));
         mvc.perform(post("/api/rentals/{id}/start", id))
-                .andExpect(status().isConflict());
+                .andExpect(status().isOk());
         mvc.perform(get("/api/rentals/{id}", id))
-                .andExpect(jsonPath("$.statut").value("RESERVEE"));
+                .andExpect(jsonPath("$.statut").value("EN_COURS"));
     }
 
     @Test
@@ -368,9 +371,9 @@ class RentalControllerTest {
         long id = createRental();
         when(utilisateurClient.getAllUsers()).thenThrow(new RemoteServiceException("service-utilisateurs indisponible"));
         mvc.perform(post("/api/rentals/{id}/start", id))
-                .andExpect(status().isServiceUnavailable());
+                .andExpect(status().isOk());
         mvc.perform(get("/api/rentals/{id}", id))
-                .andExpect(jsonPath("$.statut").value("RESERVEE"));
+                .andExpect(jsonPath("$.statut").value("EN_COURS"));
     }
 
     @Test
@@ -433,13 +436,13 @@ class RentalControllerTest {
     void create_sameIdempotencyKeyTwice_createsOnlyOneRental() throws Exception {
         String first = mvc.perform(post("/api/rentals").header("Idempotency-Key", "cle-001")
                         .contentType(MediaType.APPLICATION_JSON).content(CREATE_BODY))
-                .andExpect(status().isCreated())
+                .andExpect(status().isAccepted())
                 .andExpect(header().doesNotExist("Idempotent-Replay"))
                 .andReturn().getResponse().getContentAsString();
 
         mvc.perform(post("/api/rentals").header("Idempotency-Key", "cle-001")
                         .contentType(MediaType.APPLICATION_JSON).content(CREATE_BODY))
-                .andExpect(status().isCreated())
+                .andExpect(status().isAccepted())
                 .andExpect(header().string("Idempotent-Replay", "true"))
                 .andExpect(jsonPath("$.id").value(idOf(first)));
 

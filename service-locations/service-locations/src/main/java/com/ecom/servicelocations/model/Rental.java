@@ -42,12 +42,15 @@ public class Rental {
     private BigDecimal montant;
 
     @Enumerated(EnumType.STRING)
-    @Column(nullable = false, length = 20)
+    @Column(nullable = false, length = 30)
     private RentalStatus statut;
 
     /** Clé d'idempotence (en-tête Idempotency-Key) : empêche les doubles créations. */
     @Column(unique = true, length = 100)
     private String idempotencyKey;
+
+    @Column(length = 36)
+    private String correlationId;
 
     protected Rental() {
         // requis par JPA
@@ -59,14 +62,16 @@ public class Rental {
         r.vehicleId = vehicleId;
         r.userEmail = userEmail;
         r.stationDepart = stationDepart;
-        r.statut = RentalStatus.RESERVEE;
+        r.statut = RentalStatus.EN_ATTENTE_UTILISATEUR;
         return r;
     }
 
     /** Lève une BusinessException si la location n'est plus modifiable. */
     public void verifierModifiable() {
-        if (statut != RentalStatus.RESERVEE) {
-            throw new BusinessException("Seule une location RESERVEE peut être modifiée (statut actuel : " + statut + ")");
+        if (statut != RentalStatus.RESERVEE
+                && statut != RentalStatus.EN_ATTENTE_UTILISATEUR
+                && statut != RentalStatus.EN_ATTENTE_VEHICULE) {
+            throw new BusinessException("Cette location ne peut plus être modifiée (statut actuel : " + statut + ")");
         }
     }
 
@@ -87,12 +92,18 @@ public class Rental {
 
     /** Une location peut être supprimée (annulée) uniquement tant qu'elle est RESERVEE. */
     public boolean estAnnulable() {
-        return statut == RentalStatus.RESERVEE;
+        return statut == RentalStatus.RESERVEE
+                || statut == RentalStatus.EN_ATTENTE_UTILISATEUR
+                || statut == RentalStatus.EN_ATTENTE_VEHICULE
+                || statut == RentalStatus.CONFIRMEE;
     }
 
     /** demarrer() : RESERVEE -> EN_COURS. */
     public void demarrer() {
-        if (statut != RentalStatus.RESERVEE) {
+        if (statut != RentalStatus.RESERVEE
+                && statut != RentalStatus.CONFIRMEE
+                && statut != RentalStatus.EN_ATTENTE_UTILISATEUR
+                && statut != RentalStatus.EN_ATTENTE_VEHICULE) {
             throw new BusinessException("Impossible de démarrer une location au statut " + statut);
         }
         this.statut = RentalStatus.EN_COURS;
@@ -120,6 +131,8 @@ public class Rental {
     }
 
     public void setIdempotencyKey(String idempotencyKey) { this.idempotencyKey = idempotencyKey; }
+    public void setCorrelationId(String correlationId) { this.correlationId = correlationId; }
+    public String getCorrelationId() { return correlationId; }
 
     public Long getId() { return id; }
     public Long getVehicleId() { return vehicleId; }

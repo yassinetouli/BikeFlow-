@@ -17,7 +17,15 @@ import com.ecom.servicelocations.model.RentalStatus;
 import com.ecom.servicelocations.repository.RentalRepository;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
+import org.springframework.amqp.rabbit.core.RabbitTemplate;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.support.TransactionSynchronization;
+import org.springframework.transaction.support.TransactionSynchronizationManager;
+
+import com.ecom.contratevenement.EnvelopeEvenement;
+import com.ecom.contratevenement.RentalCreated;
+import com.ecom.contratevenement.RentalPayload;
+import com.ecom.contratevenement.RentalCancelled;
 
 import java.math.BigDecimal;
 import java.math.RoundingMode;
@@ -26,6 +34,8 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Optional;
 import java.util.Set;
+import java.util.UUID;
+import java.time.Instant;
 
 @Service
 @Transactional
@@ -33,18 +43,26 @@ public class RentalService {
 
     /** Statuts pour lesquels le véhicule est considéré comme occupé (RG-04). */
     private static final Set<RentalStatus> ACTIVE = EnumSet.of(
-            RentalStatus.RESERVEE, RentalStatus.EN_COURS, RentalStatus.EN_RETARD);
+            RentalStatus.EN_ATTENTE_UTILISATEUR,
+            RentalStatus.EN_ATTENTE_VEHICULE,
+            RentalStatus.RESERVEE,
+            RentalStatus.CONFIRMEE,
+            RentalStatus.EN_COURS,
+            RentalStatus.EN_RETARD);
 
     private final RentalRepository repository;
     private final RemoteReferenceService remote;
     private final BigDecimal tarifParKm;
+    private final RabbitTemplate rabbitTemplate;
 
     public RentalService(RentalRepository repository,
                          RemoteReferenceService remote,
-                         @Value("${rental.tarif-par-km:2.00}") BigDecimal tarifParKm) {
+                         @Value("${rental.tarif-par-km:2.00}") BigDecimal tarifParKm,
+                         RabbitTemplate rabbitTemplate) {
         this.repository = repository;
         this.remote = remote;
         this.tarifParKm = tarifParKm;
+        this.rabbitTemplate = rabbitTemplate;
     }
 
     /**
@@ -61,18 +79,12 @@ public class RentalService {
             }
         }
         String email = normalize(request.userEmail());
-
-        // 1. Règle locale (RG-04)
-        if (repository.existsByVehicleIdAndStatutIn(request.vehicleId(), ACTIVE)) {
-            throw new BusinessException(
-                    "Le véhicule " + request.vehicleId() + " est déjà associé à une location active");
-        }
-        // 2. Références distantes + règles métier associées (service-flotte, service-utilisateurs)
-        validerReferences(request.vehicleId(), request.stationDepart(), email);
-
         Rental rental = Rental.reserver(request.vehicleId(), email, request.stationDepart());
         rental.setIdempotencyKey(key);
-        return new CreationResult(RentalResponse.from(repository.save(rental)), true);
+        rental.setCorrelationId(UUID.randomUUID().toString());
+        Rental saved = repository.save(rental);
+        publishRentalCreated(saved);
+        return new CreationResult(RentalResponse.from(saved), true);
     }
 
     /** BF-13 : consultation d'une location. */
@@ -132,7 +144,25 @@ public class RentalService {
                     "Impossible de supprimer une location au statut " + rental.getStatut()
                             + " : seule une réservation (RESERVEE) peut être annulée");
         }
-        repository.delete(rental);
+        int updated = repository.transition(
+                rental.getId(),
+                EnumSet.of(RentalStatus.EN_ATTENTE_UTILISATEUR,
+                        RentalStatus.EN_ATTENTE_VEHICULE,
+                        RentalStatus.CONFIRMEE,
+                        RentalStatus.RESERVEE),
+                RentalStatus.ANNULEE);
+        if (updated == 0) {
+            throw new BusinessException("Impossible d'annuler cette location");
+        }
+        EnvelopeEvenement envelope = new EnvelopeEvenement(
+                UUID.randomUUID().toString(), 1, Instant.now(),
+                rental.getCorrelationId(), null);
+        RentalPayload payload = new RentalPayload(
+                rental.getId(), null, rental.getUserEmail(),
+                rental.getVehicleId(), rental.getStationDepart(), rental.getStationArrive());
+        RentalCancelled cancelled = new RentalCancelled(envelope, payload, "Annulation demandee");
+        publishAfterCommit(() -> rabbitTemplate.convertAndSend(
+                "bikeflow.saga", "rental.cancelled", cancelled));
     }
 
     /** BF-08 / BF-09 : demarrer() -> RESERVEE -> EN_COURS, après vérification de l'éligibilité de l'utilisateur. */
@@ -209,6 +239,51 @@ public class RentalService {
 
     private String normalize(String email) {
         return email.trim().toLowerCase(Locale.ROOT);
+    }
+
+    private void publishRentalCreated(Rental rental) {
+        EnvelopeEvenement envelope = new EnvelopeEvenement(
+                UUID.randomUUID().toString(),
+                1,
+                Instant.now(),
+                rental.getCorrelationId(),
+                null);
+        RentalPayload payload = new RentalPayload(
+                rental.getId(),
+                null,
+                rental.getUserEmail(),
+                rental.getVehicleId(),
+                rental.getStationDepart(),
+                rental.getStationArrive());
+        RentalCreated event = new RentalCreated(envelope, payload);
+
+        Runnable publish = () -> rabbitTemplate.convertAndSend(
+                "bikeflow.saga", "rental.created", event);
+        if (TransactionSynchronizationManager.isSynchronizationActive()) {
+            TransactionSynchronizationManager.registerSynchronization(
+                    new TransactionSynchronization() {
+                        @Override
+                        public void afterCommit() {
+                            publish.run();
+                        }
+                    });
+        } else {
+            publish.run();
+        }
+    }
+
+    private void publishAfterCommit(Runnable publish) {
+        if (TransactionSynchronizationManager.isSynchronizationActive()) {
+            TransactionSynchronizationManager.registerSynchronization(
+                    new TransactionSynchronization() {
+                        @Override
+                        public void afterCommit() {
+                            publish.run();
+                        }
+                    });
+        } else {
+            publish.run();
+        }
     }
 
     private Rental findOrThrow(Long id) {

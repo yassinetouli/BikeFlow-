@@ -1,4 +1,27 @@
 services:
+  rabbitmq:
+    image: rabbitmq:3-management
+    container_name: bikeflow-rabbitmq
+    restart: always
+    ports:
+      - "5672:5672"
+      - "15672:15672"
+    environment:
+      RABBITMQ_DEFAULT_USER: tp
+      RABBITMQ_DEFAULT_PASS: tp123
+    networks:
+      - bikeflow-net
+
+  mailpit:
+    image: axllent/mailpit:latest
+    container_name: bikeflow-mailpit
+    restart: always
+    ports:
+      - "1025:1025"
+      - "8025:8025"
+    networks:
+      - bikeflow-net
+
   mysql:
     image: mysql:8.0
     container_name: bikeflow-mysql
