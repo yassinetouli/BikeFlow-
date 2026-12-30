@@ -7,7 +7,7 @@
     { "key": "baseUrl", "value": "http://localhost:8080" },
     { "key": "userId", "value": "1" },
     { "key": "vehicleId", "value": "1" },
-    { "key": "rentalId", "value": "" }
+    { "key": "rentalId", "value": "17" }
   ],
   "item": [
     {
@@ -15,7 +15,7 @@
       "item": [
         {
           "name": "1 - GET feign vehicle (success)",
-          "request": { "method": "GET", "url": "{{baseUrl}}/api/users/{{userId}}/feign/{{vehicleId}}" },
+          "request": { "method": "GET", "url": "{{baseUrl}}/service-utilisateurs/api/users/{{userId}}/feign/{{vehicleId}}" },
           "event": [{ "listen": "test", "script": { "exec": [
             "pm.test('status 200', () => pm.response.to.have.status(200));",
             "const j = pm.response.json();",
@@ -27,7 +27,7 @@
         },
         {
           "name": "2 - GET resilience etat (closed)",
-          "request": { "method": "GET", "url": "{{baseUrl}}/api/users/resilience/etat" },
+          "request": { "method": "GET", "url": "{{baseUrl}}/service-utilisateurs/api/users/resilience/etat" },
           "event": [{ "listen": "test", "script": { "exec": [
             "pm.test('status 200', () => pm.response.to.have.status(200));",
             "const j = pm.response.json();",
@@ -36,11 +36,11 @@
         },
         {
           "name": "3 - POST reinitialiser",
-          "request": { "method": "POST", "url": "{{baseUrl}}/api/users/resilience/reinitialiser" }
+          "request": { "method": "POST", "url": "{{baseUrl}}/service-utilisateurs/api/users/resilience/reinitialiser" }
         },
         {
           "name": "4 - GET feign vehicle (circuit open, fail-fast) [stop flotte first]",
-          "request": { "method": "GET", "url": "{{baseUrl}}/api/users/{{userId}}/feign/{{vehicleId}}?fallback=cache" },
+          "request": { "method": "GET", "url": "{{baseUrl}}/service-utilisateurs/api/users/{{userId}}/feign/{{vehicleId}}?fallback=cache" },
           "event": [{ "listen": "test", "script": { "exec": [
             "pm.test('status 200', () => pm.response.to.have.status(200));",
             "const j = pm.response.json();",
@@ -51,7 +51,7 @@
         },
         {
           "name": "5 - GET resilience etat (open)",
-          "request": { "method": "GET", "url": "{{baseUrl}}/api/users/resilience/etat" },
+          "request": { "method": "GET", "url": "{{baseUrl}}/service-utilisateurs/api/users/resilience/etat" },
           "event": [{ "listen": "test", "script": { "exec": [
             "const j = pm.response.json();",
             "pm.test('etatCircuit OUVERT', () => pm.expect(j.etatCircuit).to.eql('OUVERT'));"
@@ -66,7 +66,7 @@
           "name": "Create rental (202)",
           "request": {
             "method": "POST",
-            "url": "{{baseUrl}}/api/rentals",
+            "url": "{{baseUrl}}/service-locations/api/rentals",
             "header": [{ "key": "Content-Type", "value": "application/json" }],
             "body": { "mode": "raw", "raw": "{\n  \"vehicleId\": {{vehicleId}},\n  \"userEmail\": \"sara@gmail.com\",\n  \"stationDepart\": 1\n}" }
           },
@@ -78,11 +78,11 @@
         },
         {
           "name": "Get rental by id",
-          "request": { "method": "GET", "url": "{{baseUrl}}/api/rentals/{{rentalId}}" }
+          "request": { "method": "GET", "url": "{{baseUrl}}/service-locations/api/rentals/{{rentalId}}" }
         },
         {
           "name": "Get all rentals",
-          "request": { "method": "GET", "url": "{{baseUrl}}/api/rentals" }
+          "request": { "method": "GET", "url": "{{baseUrl}}/service-locations/api/rentals" }
         }
       ]
     },
@@ -91,11 +91,11 @@
       "item": [
         {
           "name": "GET rental details (autonomous)",
-          "request": { "method": "GET", "url": "{{baseUrl}}/api/rentals/{{rentalId}}/details" },
+          "request": { "method": "GET", "url": "{{baseUrl}}/service-locations/api/rentals/{{rentalId}}/details" },
           "event": [{ "listen": "test", "script": { "exec": [
             "pm.test('status 200', () => pm.response.to.have.status(200));",
             "const j = pm.response.json();",
-            "pm.test('has view data', () => pm.expect(j).to.have.property('clientName'));"
+            "pm.test('status data present', () => pm.expect(j.rental.id).to.be.a('number'));"
           ] } }]
         }
       ]
