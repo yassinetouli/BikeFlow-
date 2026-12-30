@@ -1,0 +1,104 @@
+{
+  "info": {
+    "name": "BikeFlow - Resilience (V6) + Jalon 8 (V8.0/V8.1/V8.2)",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    { "key": "baseUrl", "value": "http://localhost:8080" },
+    { "key": "userId", "value": "1" },
+    { "key": "vehicleId", "value": "1" },
+    { "key": "rentalId", "value": "" }
+  ],
+  "item": [
+    {
+      "name": "Resilience (V6)",
+      "item": [
+        {
+          "name": "1 - GET feign vehicle (success)",
+          "request": { "method": "GET", "url": "{{baseUrl}}/api/users/{{userId}}/feign/{{vehicleId}}" },
+          "event": [{ "listen": "test", "script": { "exec": [
+            "pm.test('status 200', () => pm.response.to.have.status(200));",
+            "const j = pm.response.json();",
+            "pm.test('feignStatus SUCCESS', () => pm.expect(j.feignStatus).to.eql('SUCCESS'));",
+            "pm.test('source FLOTTE', () => pm.expect(j.source).to.eql('FLOTTE'));",
+            "pm.test('circuit FERME', () => pm.expect(j.etatCircuit).to.eql('FERME'));",
+            "pm.test('tentatives 1', () => pm.expect(j.tentatives).to.eql(1));"
+          ] } }]
+        },
+        {
+          "name": "2 - GET resilience etat (closed)",
+          "request": { "method": "GET", "url": "{{baseUrl}}/api/users/resilience/etat" },
+          "event": [{ "listen": "test", "script": { "exec": [
+            "pm.test('status 200', () => pm.response.to.have.status(200));",
+            "const j = pm.response.json();",
+            "pm.test('etatCircuit FERME', () => pm.expect(j.etatCircuit).to.eql('FERME'));"
+          ] } }]
+        },
+        {
+          "name": "3 - POST reinitialiser",
+          "request": { "method": "POST", "url": "{{baseUrl}}/api/users/resilience/reinitialiser" }
+        },
+        {
+          "name": "4 - GET feign vehicle (circuit open, fail-fast) [stop flotte first]",
+          "request": { "method": "GET", "url": "{{baseUrl}}/api/users/{{userId}}/feign/{{vehicleId}}?fallback=cache" },
+          "event": [{ "listen": "test", "script": { "exec": [
+            "pm.test('status 200', () => pm.response.to.have.status(200));",
+            "const j = pm.response.json();",
+            "pm.test('degraded', () => pm.expect(j.feignStatus).to.eql('DEGRADED'));",
+            "pm.test('tentatives 0 on second call', () => pm.expect(j.tentatives).to.eql(0));",
+            "pm.test('message CIRCUIT_OUVERT', () => pm.expect(j.message).to.include('CIRCUIT_OUVERT'));"
+          ] } }]
+        },
+        {
+          "name": "5 - GET resilience etat (open)",
+          "request": { "method": "GET", "url": "{{baseUrl}}/api/users/resilience/etat" },
+          "event": [{ "listen": "test", "script": { "exec": [
+            "const j = pm.response.json();",
+            "pm.test('etatCircuit OUVERT', () => pm.expect(j.etatCircuit).to.eql('OUVERT'));"
+          ] } }]
+        }
+      ]
+    },
+    {
+      "name": "Jalon 8 - V8.0 Saga",
+      "item": [
+        {
+          "name": "Create rental (202)",
+          "request": {
+            "method": "POST",
+            "url": "{{baseUrl}}/api/rentals",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": { "mode": "raw", "raw": "{\n  \"vehicleId\": {{vehicleId}},\n  \"userEmail\": \"sara@gmail.com\",\n  \"stationDepart\": 1\n}" }
+          },
+          "event": [{ "listen": "test", "script": { "exec": [
+            "pm.test('status 202', () => pm.expect([202,200]).to.include(pm.response.code));",
+            "const j = pm.response.json();",
+            "pm.collectionVariables.set('rentalId', j.id);"
+          ] } }]
+        },
+        {
+          "name": "Get rental by id",
+          "request": { "method": "GET", "url": "{{baseUrl}}/api/rentals/{{rentalId}}" }
+        },
+        {
+          "name": "Get all rentals",
+          "request": { "method": "GET", "url": "{{baseUrl}}/api/rentals" }
+        }
+      ]
+    },
+    {
+      "name": "Jalon 8 - V8.2 CQRS autonomy",
+      "item": [
+        {
+          "name": "GET rental details (autonomous)",
+          "request": { "method": "GET", "url": "{{baseUrl}}/api/rentals/{{rentalId}}/details" },
+          "event": [{ "listen": "test", "script": { "exec": [
+            "pm.test('status 200', () => pm.response.to.have.status(200));",
+            "const j = pm.response.json();",
+            "pm.test('has view data', () => pm.expect(j).to.have.property('clientName'));"
+          ] } }]
+        }
+      ]
+    }
+  ]
+}
