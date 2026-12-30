@@ -8,6 +8,10 @@ import com.ecom.serviceflotte.dto.VehicleRequest;
 import com.ecom.serviceflotte.dto.VehicleResponse;
 import com.ecom.serviceflotte.idempotence.IdempotencyStore;
 import com.ecom.serviceflotte.service.VehicleService;
+import com.ecom.serviceflotte.client.UtilisateurClient;
+import com.ecom.serviceflotte.client.dto.UserDto;
+import com.ecom.serviceflotte.client.dto.UserEligibilityDto;
+import com.ecom.serviceflotte.client.dto.InvoiceDto;
 
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
@@ -36,11 +40,28 @@ public class VehicleController {
 
     private final VehicleService vehicleService;
     private final IdempotencyStore idempotence;
+    private final UtilisateurClient utilisateurClient;
 
-    public VehicleController(VehicleService vehicleService, IdempotencyStore idempotence) {
+    public VehicleController(VehicleService vehicleService, IdempotencyStore idempotence, UtilisateurClient utilisateurClient) {
         this.vehicleService = vehicleService;
         this.idempotence = idempotence;
+        this.utilisateurClient = utilisateurClient;
     }
+
+    @GetMapping("/feign/users")
+public List<UserDto> testUsers() {
+    return utilisateurClient.getAllUsers();
+}
+
+@GetMapping("/feign/user/{id}/eligibilite")
+public UserEligibilityDto testEligibility(@PathVariable Long id) {
+    return utilisateurClient.getEligibility(id);
+}
+
+@GetMapping("/feign/user/{id}/invoices")
+public List<InvoiceDto> testInvoices(@PathVariable Long id) {
+    return utilisateurClient.getInvoices(id);
+}
 
     @GetMapping
     public List<VehicleResponse> getAllVehicles() {

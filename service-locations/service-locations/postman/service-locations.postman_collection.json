@@ -1,12 +1,101 @@
 {
   "info": {
-    "name": "Bike-Flow - service-locations (V1 + V2)",
-    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+    "name": "Bike-Flow - service-locations (V1 à V4)",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json",
+    "description": "Lancer dans l'ordre (Runner) : 0 -> A -> B -> C -> D -> E -> F -> G -> Z. Prérequis : MySQL, RabbitMQ non requis, Eureka, Config Server, service-utilisateurs, service-flotte, service-locations, Gateway."
   },
   "variable": [
     {
-      "key": "baseUrl",
+      "key": "utilisateursUrl",
+      "value": "http://localhost:8081"
+    },
+    {
+      "key": "flotteUrl",
+      "value": "http://localhost:8083"
+    },
+    {
+      "key": "locationsUrl",
       "value": "http://localhost:8082"
+    },
+    {
+      "key": "gatewayUrl",
+      "value": "http://localhost:8080"
+    },
+    {
+      "key": "eurekaUrl",
+      "value": "http://localhost:8761"
+    },
+    {
+      "key": "configUrl",
+      "value": "http://localhost:8888"
+    },
+    {
+      "key": "lcEmail",
+      "value": ""
+    },
+    {
+      "key": "lcUserId",
+      "value": ""
+    },
+    {
+      "key": "lcStationId",
+      "value": ""
+    },
+    {
+      "key": "lcStationId2",
+      "value": ""
+    },
+    {
+      "key": "lcVehicleA",
+      "value": ""
+    },
+    {
+      "key": "lcVehicleB",
+      "value": ""
+    },
+    {
+      "key": "lcVehicleM",
+      "value": ""
+    },
+    {
+      "key": "lcVehicleI",
+      "value": ""
+    },
+    {
+      "key": "lcVehicleG",
+      "value": ""
+    },
+    {
+      "key": "lcVehicleP",
+      "value": ""
+    },
+    {
+      "key": "lcImmatA",
+      "value": ""
+    },
+    {
+      "key": "lcImmatB",
+      "value": ""
+    },
+    {
+      "key": "lcImmatM",
+      "value": ""
+    },
+    {
+      "key": "lcImmatI",
+      "value": ""
+    },
+    {
+      "key": "lcImmatG",
+      "value": ""
+    },
+    {
+      "key": "lcImmatP",
+      "value": ""
+    },
+    {
+      "key": "lcIdemKey",
+      "value": ""
     },
     {
       "key": "rentalId",
@@ -17,13 +106,527 @@
       "value": ""
     },
     {
-      "key": "gatewayUrl",
-      "value": "http://localhost:8080"
+      "key": "rentalId3",
+      "value": ""
+    },
+    {
+      "key": "rentalIdIdem",
+      "value": ""
+    },
+    {
+      "key": "lcInvoiceId",
+      "value": ""
+    },
+    {
+      "key": "lcEmailS",
+      "value": ""
+    },
+    {
+      "key": "lcUserIdS",
+      "value": ""
     }
   ],
   "item": [
     {
-      "name": "A - Cas valides",
+      "name": "0 - Préparation : données dans service-utilisateurs et service-flotte",
+      "description": "Crée un utilisateur, 2 stations et 6 véhicules (valeurs uniques à chaque exécution) : les locations sont validées par OpenFeign auprès des autres services, ces ressources doivent donc exister réellement.",
+      "item": [
+        {
+          "name": "Créer l'utilisateur (201)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{utilisateursUrl}}/api/users",
+              "host": [
+                "{{utilisateursUrl}}"
+              ],
+              "path": [
+                "api",
+                "users"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"nom\": \"Salma Test\",\n  \"email\": \"{{lcEmail}}\",\n  \"moyenPaiement\": \"CB_VISA_4242\",\n  \"suspendu\": false\n}"
+            }
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.collectionVariables.set(\"lcEmail\", \"loc.\" + Date.now() + \"@bikeflow.com\");"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Statut 201\", function () { pm.response.to.have.status(201); });",
+                  "pm.collectionVariables.set(\"lcUserId\", pm.response.json().id);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Créer un utilisateur suspendu (201)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{utilisateursUrl}}/api/users",
+              "host": [
+                "{{utilisateursUrl}}"
+              ],
+              "path": [
+                "api",
+                "users"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\\n  \"nom\": \"Utilisateur Suspendu\",\\n  \"email\": \"{{lcEmailS}}\",\\n  \"moyenPaiement\": \"CB_VISA_4242\",\\n  \"suspendu\": true\\n}"
+            }
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.collectionVariables.set(\"lcEmailS\", \"susp.\" + Date.now() + \"@bikeflow.com\");"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Statut 201\", function () { pm.response.to.have.status(201); });",
+                  "pm.collectionVariables.set(\"lcUserIdS\", pm.response.json().id);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Créer la station de départ (201)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{flotteUrl}}/api/stations",
+              "host": [
+                "{{flotteUrl}}"
+              ],
+              "path": [
+                "api",
+                "stations"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"nom\": \"Station Départ\",\n  \"adresse\": \"1 rue du Départ\",\n  \"capacite\": 10,\n  \"placesLibres\": 6\n}"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Statut 201\", function () { pm.response.to.have.status(201); });",
+                  "pm.collectionVariables.set(\"lcStationId\", pm.response.json().id);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Créer la station d'arrivée (201)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{flotteUrl}}/api/stations",
+              "host": [
+                "{{flotteUrl}}"
+              ],
+              "path": [
+                "api",
+                "stations"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"nom\": \"Station Arrivée\",\n  \"adresse\": \"2 rue de l'Arrivée\",\n  \"capacite\": 10,\n  \"placesLibres\": 4\n}"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Statut 201\", function () { pm.response.to.have.status(201); });",
+                  "pm.collectionVariables.set(\"lcStationId2\", pm.response.json().id);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Créer le véhicule A (201)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{flotteUrl}}/api/vehicles",
+              "host": [
+                "{{flotteUrl}}"
+              ],
+              "path": [
+                "api",
+                "vehicles"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"type\": \"VELO\",\n  \"immatriculation\": \"{{lcImmatA}}\",\n  \"autonomieKm\": 40\n}"
+            }
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.collectionVariables.set(\"lcImmatA\", \"LC-A-\" + Date.now());"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Statut 201\", function () { pm.response.to.have.status(201); });",
+                  "pm.collectionVariables.set(\"lcVehicleA\", pm.response.json().id);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Créer le véhicule B (201)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{flotteUrl}}/api/vehicles",
+              "host": [
+                "{{flotteUrl}}"
+              ],
+              "path": [
+                "api",
+                "vehicles"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"type\": \"VELO\",\n  \"immatriculation\": \"{{lcImmatB}}\",\n  \"autonomieKm\": 40\n}"
+            }
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.collectionVariables.set(\"lcImmatB\", \"LC-B-\" + Date.now());"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Statut 201\", function () { pm.response.to.have.status(201); });",
+                  "pm.collectionVariables.set(\"lcVehicleB\", pm.response.json().id);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Créer le véhicule M (201)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{flotteUrl}}/api/vehicles",
+              "host": [
+                "{{flotteUrl}}"
+              ],
+              "path": [
+                "api",
+                "vehicles"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"type\": \"VELO\",\n  \"immatriculation\": \"{{lcImmatM}}\",\n  \"autonomieKm\": 40\n}"
+            }
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.collectionVariables.set(\"lcImmatM\", \"LC-M-\" + Date.now());"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Statut 201\", function () { pm.response.to.have.status(201); });",
+                  "pm.collectionVariables.set(\"lcVehicleM\", pm.response.json().id);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Mettre le véhicule M en maintenance (200)",
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{flotteUrl}}/api/vehicles/{{lcVehicleM}}",
+              "host": [
+                "{{flotteUrl}}"
+              ],
+              "path": [
+                "api",
+                "vehicles",
+                "{{lcVehicleM}}"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"type\": \"VELO\",\n  \"immatriculation\": \"{{lcImmatM}}\",\n  \"autonomieKm\": 40,\n  \"statut\": \"EN_MAINTENANCE\"\n}"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Statut 200\", function () { pm.response.to.have.status(200); });",
+                  "pm.test(\"Statut véhicule = EN_MAINTENANCE\", function () { pm.expect(pm.response.json().statut).to.eql(\"EN_MAINTENANCE\"); });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Créer le véhicule I (201)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{flotteUrl}}/api/vehicles",
+              "host": [
+                "{{flotteUrl}}"
+              ],
+              "path": [
+                "api",
+                "vehicles"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"type\": \"VELO\",\n  \"immatriculation\": \"{{lcImmatI}}\",\n  \"autonomieKm\": 40\n}"
+            }
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.collectionVariables.set(\"lcImmatI\", \"LC-I-\" + Date.now());"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Statut 201\", function () { pm.response.to.have.status(201); });",
+                  "pm.collectionVariables.set(\"lcVehicleI\", pm.response.json().id);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Créer le véhicule G (201)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{flotteUrl}}/api/vehicles",
+              "host": [
+                "{{flotteUrl}}"
+              ],
+              "path": [
+                "api",
+                "vehicles"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"type\": \"VELO\",\n  \"immatriculation\": \"{{lcImmatG}}\",\n  \"autonomieKm\": 40\n}"
+            }
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.collectionVariables.set(\"lcImmatG\", \"LC-G-\" + Date.now());"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Statut 201\", function () { pm.response.to.have.status(201); });",
+                  "pm.collectionVariables.set(\"lcVehicleG\", pm.response.json().id);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Créer le véhicule P (201)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{flotteUrl}}/api/vehicles",
+              "host": [
+                "{{flotteUrl}}"
+              ],
+              "path": [
+                "api",
+                "vehicles"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"type\": \"VELO\",\n  \"immatriculation\": \"{{lcImmatP}}\",\n  \"autonomieKm\": 40\n}"
+            }
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.collectionVariables.set(\"lcImmatP\", \"LC-P-\" + Date.now());"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Statut 201\", function () { pm.response.to.have.status(201); });",
+                  "pm.collectionVariables.set(\"lcVehicleP\", pm.response.json().id);"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "A - Cas valides (V1)",
+      "description": "Parcours nominal : réserver -> démarrer -> terminer (12.5 km x 2.00 = 25), consultation et historique.",
       "item": [
         {
           "name": "01 - Créer une location (201)",
@@ -36,9 +639,9 @@
               }
             ],
             "url": {
-              "raw": "{{baseUrl}}/api/rentals",
+              "raw": "{{locationsUrl}}/api/rentals",
               "host": [
-                "{{baseUrl}}"
+                "{{locationsUrl}}"
               ],
               "path": [
                 "api",
@@ -47,7 +650,7 @@
             },
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"vehicleId\": 1,\n  \"userEmail\": \"salma@bikeflow.com\",\n  \"stationDepart\": 100\n}"
+              "raw": "{\n  \"vehicleId\": {{lcVehicleA}},\n  \"userEmail\": \"{{lcEmail}}\",\n  \"stationDepart\": {{lcStationId}}\n}"
             }
           },
           "event": [
@@ -70,9 +673,9 @@
             "method": "GET",
             "header": [],
             "url": {
-              "raw": "{{baseUrl}}/api/rentals/{{rentalId}}",
+              "raw": "{{locationsUrl}}/api/rentals/{{rentalId}}",
               "host": [
-                "{{baseUrl}}"
+                "{{locationsUrl}}"
               ],
               "path": [
                 "api",
@@ -99,9 +702,9 @@
             "method": "POST",
             "header": [],
             "url": {
-              "raw": "{{baseUrl}}/api/rentals/{{rentalId}}/start",
+              "raw": "{{locationsUrl}}/api/rentals/{{rentalId}}/start",
               "host": [
-                "{{baseUrl}}"
+                "{{locationsUrl}}"
               ],
               "path": [
                 "api",
@@ -118,7 +721,7 @@
                 "type": "text/javascript",
                 "exec": [
                   "pm.test(\"Statut 200\", function () { pm.response.to.have.status(200); });",
-                  "pm.test(\"EN_COURS\", function () { pm.expect(pm.response.json().statut).to.eql(\"EN_COURS\"); });"
+                  "pm.test(\"Statut EN_COURS\", function () { pm.expect(pm.response.json().statut).to.eql(\"EN_COURS\"); });"
                 ]
               }
             }
@@ -135,9 +738,9 @@
               }
             ],
             "url": {
-              "raw": "{{baseUrl}}/api/rentals/{{rentalId}}/finish",
+              "raw": "{{locationsUrl}}/api/rentals/{{rentalId}}/finish",
               "host": [
-                "{{baseUrl}}"
+                "{{locationsUrl}}"
               ],
               "path": [
                 "api",
@@ -148,7 +751,7 @@
             },
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"stationArrive\": 200,\n  \"kmParcourus\": 12.5\n}"
+              "raw": "{\n  \"stationArrive\": {{lcStationId2}},\n  \"kmParcourus\": 12.5\n}"
             }
           },
           "event": [
@@ -158,6 +761,7 @@
                 "type": "text/javascript",
                 "exec": [
                   "pm.test(\"Statut 200\", function () { pm.response.to.have.status(200); });",
+                  "pm.test(\"Statut TERMINEE\", function () { pm.expect(pm.response.json().statut).to.eql(\"TERMINEE\"); });",
                   "pm.test(\"montant = 25\", function () { pm.expect(pm.response.json().montant).to.eql(25); });"
                 ]
               }
@@ -165,20 +769,20 @@
           ]
         },
         {
-          "name": "05 - Historique utilisateur (200)",
+          "name": "05 - Historique de l'utilisateur (200)",
           "request": {
             "method": "GET",
             "header": [],
             "url": {
-              "raw": "{{baseUrl}}/api/rentals/user/salma@bikeflow.com",
+              "raw": "{{locationsUrl}}/api/rentals/user/{{lcEmail}}",
               "host": [
-                "{{baseUrl}}"
+                "{{locationsUrl}}"
               ],
               "path": [
                 "api",
                 "rentals",
                 "user",
-                "salma@bikeflow.com"
+                "{{lcEmail}}"
               ]
             }
           },
@@ -188,7 +792,8 @@
               "script": {
                 "type": "text/javascript",
                 "exec": [
-                  "pm.test(\"Statut 200\", function () { pm.response.to.have.status(200); });"
+                  "pm.test(\"Statut 200\", function () { pm.response.to.have.status(200); });",
+                  "pm.test(\"Au moins une location\", function () { pm.expect(pm.response.json().length).to.be.above(0); });"
                 ]
               }
             }
@@ -200,9 +805,9 @@
             "method": "GET",
             "header": [],
             "url": {
-              "raw": "{{baseUrl}}/api/rentals",
+              "raw": "{{locationsUrl}}/api/rentals",
               "host": [
-                "{{baseUrl}}"
+                "{{locationsUrl}}"
               ],
               "path": [
                 "api",
@@ -226,9 +831,10 @@
     },
     {
       "name": "B - Erreurs de validation (400)",
+      "description": "Les DTO sont validés (@NotNull, @Positive, @Email, @PositiveOrZero) : champs fautifs listés dans la réponse.",
       "item": [
         {
-          "name": "07 - Création : corps vide",
+          "name": "07 - Création : corps vide (400)",
           "request": {
             "method": "POST",
             "header": [
@@ -238,9 +844,9 @@
               }
             ],
             "url": {
-              "raw": "{{baseUrl}}/api/rentals",
+              "raw": "{{locationsUrl}}/api/rentals",
               "host": [
-                "{{baseUrl}}"
+                "{{locationsUrl}}"
               ],
               "path": [
                 "api",
@@ -265,7 +871,7 @@
           ]
         },
         {
-          "name": "08 - Création : id négatif et email invalide",
+          "name": "08 - Création : id négatif et email invalide (400)",
           "request": {
             "method": "POST",
             "header": [
@@ -275,9 +881,9 @@
               }
             ],
             "url": {
-              "raw": "{{baseUrl}}/api/rentals",
+              "raw": "{{locationsUrl}}/api/rentals",
               "host": [
-                "{{baseUrl}}"
+                "{{locationsUrl}}"
               ],
               "path": [
                 "api",
@@ -302,7 +908,7 @@
           ]
         },
         {
-          "name": "09 - Fin : km négatifs",
+          "name": "09 - Fin : km négatifs (400)",
           "request": {
             "method": "POST",
             "header": [
@@ -312,9 +918,9 @@
               }
             ],
             "url": {
-              "raw": "{{baseUrl}}/api/rentals/{{rentalId}}/finish",
+              "raw": "{{locationsUrl}}/api/rentals/{{rentalId}}/finish",
               "host": [
-                "{{baseUrl}}"
+                "{{locationsUrl}}"
               ],
               "path": [
                 "api",
@@ -325,7 +931,7 @@
             },
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"stationArrive\": 200,\n  \"kmParcourus\": -5\n}"
+              "raw": "{\n  \"stationArrive\": {{lcStationId2}},\n  \"kmParcourus\": -5\n}"
             }
           },
           "event": [
@@ -341,7 +947,7 @@
           ]
         },
         {
-          "name": "10 - Statut inconnu",
+          "name": "10 - Statut inconnu (400)",
           "request": {
             "method": "PATCH",
             "header": [
@@ -351,9 +957,9 @@
               }
             ],
             "url": {
-              "raw": "{{baseUrl}}/api/rentals/{{rentalId}}/status",
+              "raw": "{{locationsUrl}}/api/rentals/{{rentalId}}/status",
               "host": [
-                "{{baseUrl}}"
+                "{{locationsUrl}}"
               ],
               "path": [
                 "api",
@@ -380,14 +986,14 @@
           ]
         },
         {
-          "name": "11 - Id non numérique",
+          "name": "11 - Id non numérique (400)",
           "request": {
             "method": "GET",
             "header": [],
             "url": {
-              "raw": "{{baseUrl}}/api/rentals/abc",
+              "raw": "{{locationsUrl}}/api/rentals/abc",
               "host": [
-                "{{baseUrl}}"
+                "{{locationsUrl}}"
               ],
               "path": [
                 "api",
@@ -412,16 +1018,17 @@
     },
     {
       "name": "C - Ressources inexistantes (404)",
+      "description": "Identifiant de location inconnu -> 404 avec message explicite.",
       "item": [
         {
-          "name": "12 - Consulter id inexistant",
+          "name": "12 - Consulter un id inexistant (404)",
           "request": {
             "method": "GET",
             "header": [],
             "url": {
-              "raw": "{{baseUrl}}/api/rentals/9999",
+              "raw": "{{locationsUrl}}/api/rentals/9999",
               "host": [
-                "{{baseUrl}}"
+                "{{locationsUrl}}"
               ],
               "path": [
                 "api",
@@ -443,14 +1050,14 @@
           ]
         },
         {
-          "name": "13 - Démarrer id inexistant",
+          "name": "13 - Démarrer un id inexistant (404)",
           "request": {
             "method": "POST",
             "header": [],
             "url": {
-              "raw": "{{baseUrl}}/api/rentals/9999/start",
+              "raw": "{{locationsUrl}}/api/rentals/9999/start",
               "host": [
-                "{{baseUrl}}"
+                "{{locationsUrl}}"
               ],
               "path": [
                 "api",
@@ -473,7 +1080,7 @@
           ]
         },
         {
-          "name": "14 - Terminer id inexistant",
+          "name": "14 - Terminer un id inexistant (404)",
           "request": {
             "method": "POST",
             "header": [
@@ -483,9 +1090,9 @@
               }
             ],
             "url": {
-              "raw": "{{baseUrl}}/api/rentals/9999/finish",
+              "raw": "{{locationsUrl}}/api/rentals/9999/finish",
               "host": [
-                "{{baseUrl}}"
+                "{{locationsUrl}}"
               ],
               "path": [
                 "api",
@@ -496,7 +1103,7 @@
             },
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"stationArrive\": 200,\n  \"kmParcourus\": 3\n}"
+              "raw": "{\n  \"stationArrive\": {{lcStationId2}},\n  \"kmParcourus\": 3\n}"
             }
           },
           "event": [
@@ -515,9 +1122,10 @@
     },
     {
       "name": "D - Règles de gestion (409)",
+      "description": "Règles métier violées -> 409 : véhicule déjà loué (RG-04), terminer avant démarrer, démarrer deux fois, PATCH vers TERMINEE.",
       "item": [
         {
-          "name": "15 - Créer (véhicule 2)",
+          "name": "15 - Créer une location (véhicule B) (201)",
           "request": {
             "method": "POST",
             "header": [
@@ -527,9 +1135,9 @@
               }
             ],
             "url": {
-              "raw": "{{baseUrl}}/api/rentals",
+              "raw": "{{locationsUrl}}/api/rentals",
               "host": [
-                "{{baseUrl}}"
+                "{{locationsUrl}}"
               ],
               "path": [
                 "api",
@@ -538,7 +1146,7 @@
             },
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"vehicleId\": 2,\n  \"userEmail\": \"ali@bikeflow.com\",\n  \"stationDepart\": 100\n}"
+              "raw": "{\n  \"vehicleId\": {{lcVehicleB}},\n  \"userEmail\": \"{{lcEmail}}\",\n  \"stationDepart\": {{lcStationId}}\n}"
             }
           },
           "event": [
@@ -555,7 +1163,7 @@
           ]
         },
         {
-          "name": "16 - Même véhicule déjà loué",
+          "name": "16 - Même véhicule déjà loué (409)",
           "request": {
             "method": "POST",
             "header": [
@@ -565,9 +1173,9 @@
               }
             ],
             "url": {
-              "raw": "{{baseUrl}}/api/rentals",
+              "raw": "{{locationsUrl}}/api/rentals",
               "host": [
-                "{{baseUrl}}"
+                "{{locationsUrl}}"
               ],
               "path": [
                 "api",
@@ -576,7 +1184,7 @@
             },
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"vehicleId\": 2,\n  \"userEmail\": \"sara@bikeflow.com\",\n  \"stationDepart\": 100\n}"
+              "raw": "{\n  \"vehicleId\": {{lcVehicleB}},\n  \"userEmail\": \"{{lcEmail}}\",\n  \"stationDepart\": {{lcStationId}}\n}"
             }
           },
           "event": [
@@ -592,7 +1200,7 @@
           ]
         },
         {
-          "name": "17 - Terminer avant de démarrer",
+          "name": "17 - Terminer avant de démarrer (409)",
           "request": {
             "method": "POST",
             "header": [
@@ -602,9 +1210,9 @@
               }
             ],
             "url": {
-              "raw": "{{baseUrl}}/api/rentals/{{rentalId2}}/finish",
+              "raw": "{{locationsUrl}}/api/rentals/{{rentalId2}}/finish",
               "host": [
-                "{{baseUrl}}"
+                "{{locationsUrl}}"
               ],
               "path": [
                 "api",
@@ -615,7 +1223,7 @@
             },
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"stationArrive\": 200,\n  \"kmParcourus\": 3\n}"
+              "raw": "{\n  \"stationArrive\": {{lcStationId2}},\n  \"kmParcourus\": 3\n}"
             }
           },
           "event": [
@@ -631,7 +1239,7 @@
           ]
         },
         {
-          "name": "18 - PATCH vers TERMINEE interdit",
+          "name": "18 - PATCH vers TERMINEE interdit (409)",
           "request": {
             "method": "PATCH",
             "header": [
@@ -641,9 +1249,9 @@
               }
             ],
             "url": {
-              "raw": "{{baseUrl}}/api/rentals/{{rentalId2}}/status",
+              "raw": "{{locationsUrl}}/api/rentals/{{rentalId2}}/status",
               "host": [
-                "{{baseUrl}}"
+                "{{locationsUrl}}"
               ],
               "path": [
                 "api",
@@ -670,14 +1278,14 @@
           ]
         },
         {
-          "name": "19 - Démarrer (200)",
+          "name": "19 - Démarrer la location (200)",
           "request": {
             "method": "POST",
             "header": [],
             "url": {
-              "raw": "{{baseUrl}}/api/rentals/{{rentalId2}}/start",
+              "raw": "{{locationsUrl}}/api/rentals/{{rentalId2}}/start",
               "host": [
-                "{{baseUrl}}"
+                "{{locationsUrl}}"
               ],
               "path": [
                 "api",
@@ -700,14 +1308,14 @@
           ]
         },
         {
-          "name": "20 - Redémarrer une location EN_COURS",
+          "name": "20 - Redémarrer une location EN_COURS (409)",
           "request": {
             "method": "POST",
             "header": [],
             "url": {
-              "raw": "{{baseUrl}}/api/rentals/{{rentalId2}}/start",
+              "raw": "{{locationsUrl}}/api/rentals/{{rentalId2}}/start",
               "host": [
-                "{{baseUrl}}"
+                "{{locationsUrl}}"
               ],
               "path": [
                 "api",
@@ -732,38 +1340,11 @@
       ]
     },
     {
-      "name": "E - V2 : acces via la Gateway (8080)",
+      "name": "E - CRUD complet : PUT et DELETE",
+      "description": "Modifier ou annuler une réservation (RESERVEE) ; une location démarrée est conservée (409).",
       "item": [
         {
-          "name": "21 - Lister les locations via la Gateway",
-          "request": {
-            "method": "GET",
-            "header": [],
-            "url": {
-              "raw": "{{gatewayUrl}}/api/rentals",
-              "host": [
-                "{{gatewayUrl}}"
-              ],
-              "path": [
-                "api",
-                "rentals"
-              ]
-            }
-          },
-          "event": [
-            {
-              "listen": "test",
-              "script": {
-                "type": "text/javascript",
-                "exec": [
-                  "pm.test(\"Statut 200 via la Gateway\", function () { pm.response.to.have.status(200); });"
-                ]
-              }
-            }
-          ]
-        },
-        {
-          "name": "22 - Creer une location via la Gateway",
+          "name": "21 - Créer une réservation (véhicule P) (201)",
           "request": {
             "method": "POST",
             "header": [
@@ -773,9 +1354,9 @@
               }
             ],
             "url": {
-              "raw": "{{gatewayUrl}}/api/rentals",
+              "raw": "{{locationsUrl}}/api/rentals",
               "host": [
-                "{{gatewayUrl}}"
+                "{{locationsUrl}}"
               ],
               "path": [
                 "api",
@@ -784,7 +1365,7 @@
             },
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"vehicleId\": 50,\n  \"userEmail\": \"gateway@bikeflow.com\",\n  \"stationDepart\": 100\n}"
+              "raw": "{\n  \"vehicleId\": {{lcVehicleP}},\n  \"userEmail\": \"{{lcEmail}}\",\n  \"stationDepart\": {{lcStationId}}\n}"
             }
           },
           "event": [
@@ -793,21 +1374,233 @@
               "script": {
                 "type": "text/javascript",
                 "exec": [
-                  "pm.test(\"Statut 201 via la Gateway\", function () { pm.response.to.have.status(201); });"
+                  "pm.test(\"Statut 201\", function () { pm.response.to.have.status(201); });",
+                  "pm.collectionVariables.set(\"rentalId3\", pm.response.json().id);"
                 ]
               }
             }
           ]
         },
         {
-          "name": "23 - Location inexistante via la Gateway (404)",
+          "name": "22 - PUT : modifier la station de départ (200)",
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{locationsUrl}}/api/rentals/{{rentalId3}}",
+              "host": [
+                "{{locationsUrl}}"
+              ],
+              "path": [
+                "api",
+                "rentals",
+                "{{rentalId3}}"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"vehicleId\": {{lcVehicleP}},\n  \"userEmail\": \"{{lcEmail}}\",\n  \"stationDepart\": {{lcStationId2}}\n}"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Statut 200\", function () { pm.response.to.have.status(200); });",
+                  "pm.test(\"Station modifiée\", function () { pm.expect(String(pm.response.json().stationDepart)).to.eql(String(pm.collectionVariables.get(\"lcStationId2\"))); });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "23 - PUT : corps invalide (400)",
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{locationsUrl}}/api/rentals/{{rentalId3}}",
+              "host": [
+                "{{locationsUrl}}"
+              ],
+              "path": [
+                "api",
+                "rentals",
+                "{{rentalId3}}"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{}"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Statut 400\", function () { pm.response.to.have.status(400); });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "24 - PUT : id inexistant (404)",
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{locationsUrl}}/api/rentals/9999",
+              "host": [
+                "{{locationsUrl}}"
+              ],
+              "path": [
+                "api",
+                "rentals",
+                "9999"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"vehicleId\": {{lcVehicleP}},\n  \"userEmail\": \"{{lcEmail}}\",\n  \"stationDepart\": {{lcStationId}}\n}"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Statut 404\", function () { pm.response.to.have.status(404); });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "25 - PUT : location déjà démarrée (409)",
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{locationsUrl}}/api/rentals/{{rentalId2}}",
+              "host": [
+                "{{locationsUrl}}"
+              ],
+              "path": [
+                "api",
+                "rentals",
+                "{{rentalId2}}"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"vehicleId\": {{lcVehicleB}},\n  \"userEmail\": \"{{lcEmail}}\",\n  \"stationDepart\": {{lcStationId}}\n}"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Statut 409\", function () { pm.response.to.have.status(409); });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "26 - DELETE : annuler la réservation (204)",
+          "request": {
+            "method": "DELETE",
+            "header": [],
+            "url": {
+              "raw": "{{locationsUrl}}/api/rentals/{{rentalId3}}",
+              "host": [
+                "{{locationsUrl}}"
+              ],
+              "path": [
+                "api",
+                "rentals",
+                "{{rentalId3}}"
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Statut 204\", function () { pm.response.to.have.status(204); });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "27 - GET après DELETE (404)",
           "request": {
             "method": "GET",
             "header": [],
             "url": {
-              "raw": "{{gatewayUrl}}/api/rentals/9999",
+              "raw": "{{locationsUrl}}/api/rentals/{{rentalId3}}",
               "host": [
-                "{{gatewayUrl}}"
+                "{{locationsUrl}}"
+              ],
+              "path": [
+                "api",
+                "rentals",
+                "{{rentalId3}}"
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Statut 404\", function () { pm.response.to.have.status(404); });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "28 - DELETE : id inexistant (404)",
+          "request": {
+            "method": "DELETE",
+            "header": [],
+            "url": {
+              "raw": "{{locationsUrl}}/api/rentals/9999",
+              "host": [
+                "{{locationsUrl}}"
               ],
               "path": [
                 "api",
@@ -822,7 +1615,922 @@
               "script": {
                 "type": "text/javascript",
                 "exec": [
-                  "pm.test(\"Statut 404 via la Gateway\", function () { pm.response.to.have.status(404); });"
+                  "pm.test(\"Statut 404\", function () { pm.response.to.have.status(404); });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "29 - DELETE : location EN_COURS refusée (409)",
+          "request": {
+            "method": "DELETE",
+            "header": [],
+            "url": {
+              "raw": "{{locationsUrl}}/api/rentals/{{rentalId2}}",
+              "host": [
+                "{{locationsUrl}}"
+              ],
+              "path": [
+                "api",
+                "rentals",
+                "{{rentalId2}}"
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Statut 409\", function () { pm.response.to.have.status(409); });"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "F - V4 : OpenFeign (références distantes) et idempotence",
+      "description": "Avant d'enregistrer, service-locations interroge service-flotte et service-utilisateurs : ressource absente -> 404, refus métier -> 409, service indisponible -> 503. Clé d'idempotence : pas de double création.",
+      "item": [
+        {
+          "name": "30 - Véhicule inexistant dans service-flotte (404)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{locationsUrl}}/api/rentals",
+              "host": [
+                "{{locationsUrl}}"
+              ],
+              "path": [
+                "api",
+                "rentals"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"vehicleId\": 99999999,\n  \"userEmail\": \"{{lcEmail}}\",\n  \"stationDepart\": {{lcStationId}}\n}"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Statut 404\", function () { pm.response.to.have.status(404); });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "31 - Station inexistante dans service-flotte (404)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{locationsUrl}}/api/rentals",
+              "host": [
+                "{{locationsUrl}}"
+              ],
+              "path": [
+                "api",
+                "rentals"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"vehicleId\": {{lcVehicleI}},\n  \"userEmail\": \"{{lcEmail}}\",\n  \"stationDepart\": 99999999\n}"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Statut 404\", function () { pm.response.to.have.status(404); });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "32 - Utilisateur inexistant dans service-utilisateurs (404)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{locationsUrl}}/api/rentals",
+              "host": [
+                "{{locationsUrl}}"
+              ],
+              "path": [
+                "api",
+                "rentals"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"vehicleId\": {{lcVehicleI}},\n  \"userEmail\": \"inconnu.vraiment@bikeflow.com\",\n  \"stationDepart\": {{lcStationId}}\n}"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Statut 404\", function () { pm.response.to.have.status(404); });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "33 - Véhicule en maintenance : refus métier (409)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{locationsUrl}}/api/rentals",
+              "host": [
+                "{{locationsUrl}}"
+              ],
+              "path": [
+                "api",
+                "rentals"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"vehicleId\": {{lcVehicleM}},\n  \"userEmail\": \"{{lcEmail}}\",\n  \"stationDepart\": {{lcStationId}}\n}"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Statut 409\", function () { pm.response.to.have.status(409); });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "34 - Utilisateur suspendu : réservation refusée, éligibilité vérifiée dès la réservation (409)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{locationsUrl}}/api/rentals",
+              "host": [
+                "{{locationsUrl}}"
+              ],
+              "path": [
+                "api",
+                "rentals"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\\n  \"vehicleId\": {{lcVehicleI}},\\n  \"userEmail\": \"{{lcEmailS}}\",\\n  \"stationDepart\": {{lcStationId}}\\n}"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Statut 409\", function () { pm.response.to.have.status(409); });",
+                  "pm.test(\"Motif de refus fourni par service-utilisateurs\", function () { pm.expect(pm.response.json().message).to.include(\"non éligible\"); pm.expect(pm.response.json().message).to.include(\"suspendu\"); });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "35 - Créer avec une clé d'idempotence (201)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Idempotency-Key",
+                "value": "{{lcIdemKey}}"
+              }
+            ],
+            "url": {
+              "raw": "{{locationsUrl}}/api/rentals",
+              "host": [
+                "{{locationsUrl}}"
+              ],
+              "path": [
+                "api",
+                "rentals"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"vehicleId\": {{lcVehicleI}},\n  \"userEmail\": \"{{lcEmail}}\",\n  \"stationDepart\": {{lcStationId}}\n}"
+            }
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.collectionVariables.set(\"lcIdemKey\", \"cle-\" + Date.now());"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Statut 201\", function () { pm.response.to.have.status(201); });",
+                  "pm.collectionVariables.set(\"rentalIdIdem\", pm.response.json().id);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "36 - Rejeu avec la même clé : pas de doublon (201, Idempotent-Replay)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Idempotency-Key",
+                "value": "{{lcIdemKey}}"
+              }
+            ],
+            "url": {
+              "raw": "{{locationsUrl}}/api/rentals",
+              "host": [
+                "{{locationsUrl}}"
+              ],
+              "path": [
+                "api",
+                "rentals"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"vehicleId\": {{lcVehicleI}},\n  \"userEmail\": \"{{lcEmail}}\",\n  \"stationDepart\": {{lcStationId}}\n}"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Statut 201\", function () { pm.response.to.have.status(201); });",
+                  "pm.test(\"Même location renvoyée\", function () { pm.expect(pm.response.json().id).to.eql(pm.collectionVariables.get(\"rentalIdIdem\")); });",
+                  "pm.test(\"En-tête Idempotent-Replay\", function () { pm.expect(pm.response.headers.get(\"Idempotent-Replay\")).to.eql(\"true\"); });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "37 - Facturer la location dans service-utilisateurs (201)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{utilisateursUrl}}/api/invoices",
+              "host": [
+                "{{utilisateursUrl}}"
+              ],
+              "path": [
+                "api",
+                "invoices"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"rentalId\": {{rentalId}},\n  \"userId\": {{lcUserId}},\n  \"montant\": 25.0\n}"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Statut 201\", function () { pm.response.to.have.status(201); });",
+                  "pm.collectionVariables.set(\"lcInvoiceId\", pm.response.json().id);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "38 - Consultation enrichie : location + véhicule + stations + utilisateur + facture (200)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{locationsUrl}}/api/rentals/{{rentalId}}/details",
+              "host": [
+                "{{locationsUrl}}"
+              ],
+              "path": [
+                "api",
+                "rentals",
+                "{{rentalId}}",
+                "details"
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Statut 200\", function () { pm.response.to.have.status(200); });",
+                  "var j = pm.response.json();",
+                  "pm.test(\"Véhicule agrégé depuis service-flotte\", function () { pm.expect(j.vehicle.immatriculation).to.eql(pm.collectionVariables.get(\"lcImmatA\")); });",
+                  "pm.test(\"Station de départ agrégée\", function () { pm.expect(j.stationDepart.nom).to.eql(\"Station Départ\"); });",
+                  "pm.test(\"Station d'arrivée agrégée\", function () { pm.expect(j.stationArrive.nom).to.eql(\"Station Arrivée\"); });",
+                  "pm.test(\"Utilisateur agrégé depuis service-utilisateurs\", function () { pm.expect(j.user.email).to.eql(pm.collectionVariables.get(\"lcEmail\")); });",
+                  "pm.test(\"Facture agrégée depuis service-utilisateurs\", function () { pm.expect(String(j.invoice.rentalId)).to.eql(String(pm.collectionVariables.get(\"rentalId\"))); pm.expect(j.invoice.montant).to.eql(25); pm.expect(j.invoice.statut).to.eql(\"EN_ATTENTE\"); });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "39 - Consultation enrichie : location inexistante (404)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{locationsUrl}}/api/rentals/9999/details",
+              "host": [
+                "{{locationsUrl}}"
+              ],
+              "path": [
+                "api",
+                "rentals",
+                "9999",
+                "details"
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Statut 404\", function () { pm.response.to.have.status(404); });"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "G - V2 / V3 : Gateway, Eureka, Config Server",
+      "description": "Même API via la Gateway (routage dynamique par Eureka : http://localhost:8080/service-locations/api/rentals), enregistrement UP dans Eureka, configuration servie par le Config Server.",
+      "item": [
+        {
+          "name": "40 - Gateway (routage dynamique) : lister les locations (200)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{gatewayUrl}}/service-locations/api/rentals",
+              "host": [
+                "{{gatewayUrl}}"
+              ],
+              "path": [
+                "service-locations",
+                "api",
+                "rentals"
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Statut 200\", function () { pm.response.to.have.status(200); });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "41 - Gateway (routage dynamique) : créer une location (201)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{gatewayUrl}}/service-locations/api/rentals",
+              "host": [
+                "{{gatewayUrl}}"
+              ],
+              "path": [
+                "service-locations",
+                "api",
+                "rentals"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"vehicleId\": {{lcVehicleG}},\n  \"userEmail\": \"{{lcEmail}}\",\n  \"stationDepart\": {{lcStationId}}\n}"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Statut 201\", function () { pm.response.to.have.status(201); });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "42 - Gateway (routage dynamique) : location inexistante (404)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{gatewayUrl}}/service-locations/api/rentals/9999",
+              "host": [
+                "{{gatewayUrl}}"
+              ],
+              "path": [
+                "service-locations",
+                "api",
+                "rentals",
+                "9999"
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Statut 404\", function () { pm.response.to.have.status(404); });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "43 - Eureka : SERVICE-LOCATIONS est UP (200)",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{eurekaUrl}}/eureka/apps/SERVICE-LOCATIONS",
+              "host": [
+                "{{eurekaUrl}}"
+              ],
+              "path": [
+                "eureka",
+                "apps",
+                "SERVICE-LOCATIONS"
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Statut 200\", function () { pm.response.to.have.status(200); });",
+                  "var inst = pm.response.json().application.instance; if (!Array.isArray(inst)) { inst=[inst]; }",
+                  "pm.test(\"Instance enregistrée avec le statut UP\", function () { pm.expect(inst.some(function(i){return i.status===\"UP\";})).to.be.true; });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "44 - Config Server : configuration de service-locations (200)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{configUrl}}/service-locations/default",
+              "host": [
+                "{{configUrl}}"
+              ],
+              "path": [
+                "service-locations",
+                "default"
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Statut 200\", function () { pm.response.to.have.status(200); });",
+                  "var j = pm.response.json();",
+                  "pm.test(\"Application = service-locations\", function () { pm.expect(j.name).to.eql(\"service-locations\"); });",
+                  "pm.test(\"Source Git présente\", function () { pm.expect(j.propertySources.length).to.be.above(0); });",
+                  "pm.test(\"server.port = 8082 fourni par le Config Server\", function () { pm.expect(j.propertySources.some(function(ps){return ps.source[\"server.port\"]==8082;})).to.be.true; });"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "Z - Nettoyage (à lancer en dernier)",
+      "description": "Supprime les ressources créées dans service-flotte et service-utilisateurs.",
+      "item": [
+        {
+          "name": "Supprimer le véhicule A (204)",
+          "request": {
+            "method": "DELETE",
+            "header": [],
+            "url": {
+              "raw": "{{flotteUrl}}/api/vehicles/{{lcVehicleA}}",
+              "host": [
+                "{{flotteUrl}}"
+              ],
+              "path": [
+                "api",
+                "vehicles",
+                "{{lcVehicleA}}"
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Statut 204\", function () { pm.response.to.have.status(204); });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Supprimer le véhicule B (204)",
+          "request": {
+            "method": "DELETE",
+            "header": [],
+            "url": {
+              "raw": "{{flotteUrl}}/api/vehicles/{{lcVehicleB}}",
+              "host": [
+                "{{flotteUrl}}"
+              ],
+              "path": [
+                "api",
+                "vehicles",
+                "{{lcVehicleB}}"
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Statut 204\", function () { pm.response.to.have.status(204); });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Supprimer le véhicule M (204)",
+          "request": {
+            "method": "DELETE",
+            "header": [],
+            "url": {
+              "raw": "{{flotteUrl}}/api/vehicles/{{lcVehicleM}}",
+              "host": [
+                "{{flotteUrl}}"
+              ],
+              "path": [
+                "api",
+                "vehicles",
+                "{{lcVehicleM}}"
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Statut 204\", function () { pm.response.to.have.status(204); });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Supprimer le véhicule I (204)",
+          "request": {
+            "method": "DELETE",
+            "header": [],
+            "url": {
+              "raw": "{{flotteUrl}}/api/vehicles/{{lcVehicleI}}",
+              "host": [
+                "{{flotteUrl}}"
+              ],
+              "path": [
+                "api",
+                "vehicles",
+                "{{lcVehicleI}}"
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Statut 204\", function () { pm.response.to.have.status(204); });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Supprimer le véhicule G (204)",
+          "request": {
+            "method": "DELETE",
+            "header": [],
+            "url": {
+              "raw": "{{flotteUrl}}/api/vehicles/{{lcVehicleG}}",
+              "host": [
+                "{{flotteUrl}}"
+              ],
+              "path": [
+                "api",
+                "vehicles",
+                "{{lcVehicleG}}"
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Statut 204\", function () { pm.response.to.have.status(204); });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Supprimer le véhicule P (204)",
+          "request": {
+            "method": "DELETE",
+            "header": [],
+            "url": {
+              "raw": "{{flotteUrl}}/api/vehicles/{{lcVehicleP}}",
+              "host": [
+                "{{flotteUrl}}"
+              ],
+              "path": [
+                "api",
+                "vehicles",
+                "{{lcVehicleP}}"
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Statut 204\", function () { pm.response.to.have.status(204); });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Supprimer la station de départ (204)",
+          "request": {
+            "method": "DELETE",
+            "header": [],
+            "url": {
+              "raw": "{{flotteUrl}}/api/stations/{{lcStationId}}",
+              "host": [
+                "{{flotteUrl}}"
+              ],
+              "path": [
+                "api",
+                "stations",
+                "{{lcStationId}}"
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Statut 204\", function () { pm.response.to.have.status(204); });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Supprimer la station d'arrivée (204)",
+          "request": {
+            "method": "DELETE",
+            "header": [],
+            "url": {
+              "raw": "{{flotteUrl}}/api/stations/{{lcStationId2}}",
+              "host": [
+                "{{flotteUrl}}"
+              ],
+              "path": [
+                "api",
+                "stations",
+                "{{lcStationId2}}"
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Statut 204\", function () { pm.response.to.have.status(204); });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Supprimer la facture (204)",
+          "request": {
+            "method": "DELETE",
+            "header": [],
+            "url": {
+              "raw": "{{utilisateursUrl}}/api/invoices/{{lcInvoiceId}}",
+              "host": [
+                "{{utilisateursUrl}}"
+              ],
+              "path": [
+                "api",
+                "invoices",
+                "{{lcInvoiceId}}"
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Statut 204\", function () { pm.response.to.have.status(204); });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Supprimer l'utilisateur (204)",
+          "request": {
+            "method": "DELETE",
+            "header": [],
+            "url": {
+              "raw": "{{utilisateursUrl}}/api/users/{{lcUserId}}",
+              "host": [
+                "{{utilisateursUrl}}"
+              ],
+              "path": [
+                "api",
+                "users",
+                "{{lcUserId}}"
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Statut 204\", function () { pm.response.to.have.status(204); });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Supprimer l'utilisateur suspendu (204)",
+          "request": {
+            "method": "DELETE",
+            "header": [],
+            "url": {
+              "raw": "{{utilisateursUrl}}/api/users/{{lcUserIdS}}",
+              "host": [
+                "{{utilisateursUrl}}"
+              ],
+              "path": [
+                "api",
+                "users",
+                "{{lcUserIdS}}"
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Statut 204\", function () { pm.response.to.have.status(204); });"
                 ]
               }
             }

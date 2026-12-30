@@ -232,5 +232,4 @@ classDiagram
     NotificationService ..> NotificationEmailDto
 
     User "1" o-- "0..*" Invoice : referencee par userId
-    Invoice ..> Vehicle : referencee par rentalId
 ```

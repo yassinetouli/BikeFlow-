@@ -87,17 +87,23 @@ public class UserController {
      * ?fallback=cache (defaut) renvoie la derniere valeur connue du vehicule,
      * ?fallback=strict renvoie un vehicule de secours fixe.
      */
-    @GetMapping("/{userId}/demo-feign/{vehicleId}")
-    public Map<String, Object> demoFeign(@PathVariable Long userId,
-                                         @PathVariable Long vehicleId,
-                                         @RequestParam(name = "fallback", defaultValue = "cache") String fallback) {
+    @GetMapping("/{userId}/feign/{vehicleId}")
+    public Map<String, Object> demoFeign(
+            @PathVariable Long userId,
+            @PathVariable Long vehicleId,
+            @RequestParam(name = "fallback", defaultValue = "cache") String fallback) {
+
         UserResponseDTO user = userService.findById(userId);
+
         ModeFallback mode = ModeFallback.STRICT.name().equalsIgnoreCase(fallback)
                 ? ModeFallback.STRICT
                 : ModeFallback.CACHE;
-        ReponseVehiculeResiliente reponse = flotteResilienceService.recupererVehicule(vehicleId, mode);
+
+        ReponseVehiculeResiliente reponse =
+                flotteResilienceService.recupererVehicule(vehicleId, mode);
 
         Map<String, Object> corps = new LinkedHashMap<>();
+
         corps.put("user", user);
         corps.put("vehicle", reponse.vehicule());
         corps.put("feignStatus", reponse.degrade() ? "DEGRADED" : "SUCCESS");
@@ -106,6 +112,7 @@ public class UserController {
         corps.put("etatCircuit", reponse.etatCircuit());
         corps.put("tentatives", reponse.tentatives());
         corps.put("message", reponse.message());
+
         return corps;
     }
 

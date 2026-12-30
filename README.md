@@ -20,7 +20,7 @@ Le projet permet de gérer les utilisateurs, les factures, la flotte de véhicul
 
 ## Architecture
 
-<img width="2760" height="1480" alt="architecture_microservices_style_original" src="https://github.com/user-attachments/assets/47e874c2-440c-4edf-a8f2-df6848d3cbe8" />
+<img width="2168" height="1872" alt="architecture_v3" src="https://github.com/user-attachments/assets/cd005584-ddf5-4c2e-9527-2adee1401e50" />
 
 
 | Composant | Rôle | Port |
@@ -37,7 +37,7 @@ Le projet permet de gérer les utilisateurs, les factures, la flotte de véhicul
 
 ## Diagramme de classes
 
-<img width="1536" height="1024" alt="class_bikeflow" src="https://github.com/user-attachments/assets/293a8f1d-0fb3-498e-a030-c5a69f0cde8e" />
+<img width="2105" height="2198" alt="class_diagram" src="docs/assets/class_diagram.jpg" />
 
 
 ## Structure du projet

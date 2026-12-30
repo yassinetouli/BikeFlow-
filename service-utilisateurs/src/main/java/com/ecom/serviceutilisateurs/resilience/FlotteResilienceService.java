@@ -23,7 +23,9 @@ import java.util.Optional;
  *    de `attente-ms` entre deux tentatives (couvre une panne reseau passagere).
  * 2. CIRCUIT BREAKER : au-dela de `seuil-echecs` echecs consecutifs, le circuit
  *    s'ouvre et plus aucun appel ne part vers service-flotte pendant
- *    `duree-ouverture-ms` (fail fast). Ensuite un appel d'essai teste le retour.
+ *    `duree-ouverture-ms` (fail fast). L'appel protege est annote @CircuitBreaker,
+ *    comme dans le PDF du cours (page 11), et non plus protege par un try/catch
+ *    manuel qui contournerait Spring AOP.
  * 3. FALLBACK : si l'appel echoue ou si le circuit est ouvert, on repond quand meme,
  *    soit avec la derniere valeur connue (mode CACHE), soit avec une valeur de
  *    secours fixe (mode STRICT).
@@ -76,9 +78,10 @@ public class FlotteResilienceService {
 
             tentatives++;
             try {
-                Map<String, Object> vehicule = flotteClient.getVehicleById(vehiculeId);
+                // Methode protegee par @CircuitBreaker (voir appelerFlotte) : elle ne
+                // contient aucun try/catch, conformement aux bonnes pratiques du PDF.
+                Map<String, Object> vehicule = appelerFlotte(vehiculeId);
                 disjoncteur.enregistrerSucces();
-                cache.enregistrer(vehiculeId, vehicule);
                 if (tentatives > 1) {
                     log.info("service-flotte joignable a la tentative {}/{}", tentatives, tentativesMax);
                 }
@@ -102,6 +105,26 @@ public class FlotteResilienceService {
         }
 
         return fallback(vehiculeId, mode, tentatives, motif);
+    }
+
+    /**
+     * Methode protegee par le circuit breaker : elle appelle service-flotte et met
+     * le resultat en cache. Aucun try/catch ici, pour ne pas contourner Spring AOP.
+     */
+    @CircuitBreaker(name = "flotte-service", fallbackMethod = "fallbackVehicule")
+    public Map<String, Object> appelerFlotte(Long vehiculeId) {
+        Map<String, Object> vehicule = flotteClient.getVehicleById(vehiculeId);
+        cache.enregistrer(vehiculeId, vehicule);
+        return vehicule;
+    }
+
+    /**
+     * Methode de secours du circuit breaker (signature calquee sur le PDF, page 11) :
+     * renvoie la derniere valeur connue si possible, sinon null (le fallback global
+     * de recupererVehicule prend alors le relais).
+     */
+    private Map<String, Object> fallbackVehicule(Long vehiculeId, Throwable ex) {
+        return cache.lire(vehiculeId).map(CacheVehicules.Entree::vehicule).orElse(null);
     }
 
     /** Construit la reponse de secours : cache d'abord, valeur stricte sinon. */

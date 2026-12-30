@@ -3,6 +3,8 @@ package com.ecom.servicelocations.exception;
 import jakarta.servlet.http.HttpServletRequest;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import feign.FeignException;
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.http.converter.HttpMessageNotReadableException;
@@ -24,15 +26,32 @@ public class GlobalExceptionHandler {
         return build(HttpStatus.NOT_FOUND, ex.getMessage(), req, List.of());
     }
 
+    @ExceptionHandler(RemoteResourceNotFoundException.class)
+    public ResponseEntity<ApiError> handleRemoteNotFound(RemoteResourceNotFoundException ex, HttpServletRequest req) {
+        return build(HttpStatus.NOT_FOUND, ex.getMessage(), req, List.of());
+    }
+
+    @ExceptionHandler(RemoteServiceException.class)
+    public ResponseEntity<ApiError> handleRemoteService(RemoteServiceException ex, HttpServletRequest req) {
+        log.warn("Service distant en erreur : {}", ex.getMessage());
+        return build(HttpStatus.SERVICE_UNAVAILABLE, ex.getMessage(), req, List.of());
+    }
+
+    /** Filet de sécurité : service arrêté, timeout réseau, aucune instance dans Eureka... */
+    @ExceptionHandler(FeignException.class)
+    public ResponseEntity<ApiError> handleFeign(FeignException ex, HttpServletRequest req) {
+        log.warn("Erreur de communication inter-services : {}", ex.getMessage());
+        return build(HttpStatus.SERVICE_UNAVAILABLE, "Service distant temporairement indisponible", req, List.of());
+    }
+
+    @ExceptionHandler(DataIntegrityViolationException.class)
+    public ResponseEntity<ApiError> handleIntegrity(DataIntegrityViolationException ex, HttpServletRequest req) {
+        return build(HttpStatus.CONFLICT, "Requête dupliquée ou contrainte d'unicité violée", req, List.of());
+    }
+
     @ExceptionHandler(BusinessException.class)
     public ResponseEntity<ApiError> handleBusiness(BusinessException ex, HttpServletRequest req) {
         return build(HttpStatus.CONFLICT, ex.getMessage(), req, List.of());
-    }
-
-    /** 503 : la validation inter-services est impossible (service-flotte injoignable). */
-    @ExceptionHandler(ServiceIndisponibleException.class)
-    public ResponseEntity<ApiError> handleIndisponible(ServiceIndisponibleException ex, HttpServletRequest req) {
-        return build(HttpStatus.SERVICE_UNAVAILABLE, ex.getMessage(), req, List.of());
     }
 
     @ExceptionHandler(MethodArgumentNotValidException.class)
